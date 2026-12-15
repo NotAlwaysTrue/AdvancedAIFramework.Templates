@@ -1,6 +1,6 @@
 # AdvancedAIFramework template
 
-This repository is one buildable [BaroPlugin](https://github.com/NotAlwaysTrue/BaroPlugin/tree/e10e489b8991b565e7ce47877abc2c54ebfcd0ca) mod for Barotrauma 1.15.38.1. The character controller, walking policy and PathFindingOverhaul navigation adapter share one plugin entry point, namespace and content package.
+This repository is one buildable [BaroPlugin](https://github.com/NotAlwaysTrue/BaroPlugin/tree/e10e489b8991b565e7ce47877abc2c54ebfcd0ca) mod for Barotrauma 1.15.38.1. It includes individual walking, centralized team decisions, character control and PathFindingOverhaul navigation.
 
 ## Use the GitHub template
 
@@ -24,7 +24,7 @@ dotnet new install .
 dotnet new aaf -n MyCrew -o ../MyCrew
 ```
 
-The generated project includes both character control and navigation. For `MyCrew`, use `mycrew_walk` and `mycrew_release`.
+For `MyCrew`, use `mycrew_walk`, `mycrew_team` and `mycrew_release`. In an open compartment, `mycrew_team 200 101 102 103` asks three example bots to compete for a station 200 units to the right of bot 101. Replace these entity IDs with your bots. The winner moves and the others hold position. See [BUILD.md](BUILD.md) for setup and limitations.
 
 ## Dependencies
 
@@ -32,7 +32,7 @@ Both dependencies use standard `PackageReference` entries in `CsProjectSource/Re
 
 | NuGet package | Version | Runtime mod |
 |---|---|---|
-| `AdvancedAIFramework.ReferenceAssemblies` | 1.0.0 | [AdvancedAIFramework](https://github.com/NotAlwaysTrue/AdvancedAIFramework) |
+| `AdvancedAIFramework.ReferenceAssemblies` | 1.1.0 | [AdvancedAIFramework](https://github.com/NotAlwaysTrue/AdvancedAIFramework) |
 | `PathFindingOverhaul.ReferenceAssemblies` | 1.1.6 | [PathFinding Overhaul](https://github.com/NotAlwaysTrue/PathFindingOverhaul) |
 
 ### Local package sources
@@ -49,4 +49,4 @@ dotnet build CsProjectSource/WindowsSolution.sln -c Release "-p:RestoreAdditiona
 
 ## Pack the template
 
-Run `dotnet pack Templates/AAF.Templates.csproj -c Release -o bin/Packages`. Install the resulting template with `dotnet new install ./bin/Packages/AdvancedAIFramework.Templates.1.0.0.nupkg`. The template package contains project sources only. The two reference packages stay in their source repositories.
+Run `dotnet pack Templates/AAF.Templates.csproj -c Release -o bin/Packages`. Install the resulting template with `dotnet new install ./bin/Packages/AdvancedAIFramework.Templates.1.1.0.nupkg`. The template package contains project sources only. The two reference packages stay in their source repositories.

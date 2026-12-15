@@ -9,11 +9,16 @@ namespace AAFExample;
 public enum Motion { Stop, Walk, Swim, Climb, Drop, FollowPath }
 public enum Interaction { None, Select, Use, HoldUse, Release }
 public readonly record struct Snapshot(int Version, Vector2 Position, Vector2 Goal, bool InWater,
-    bool Climbing, ushort? Target, ushort? Selected, int Node, string Feedback);
+    bool Climbing, ushort? Target, ushort? Selected, int Node, string Feedback)
+{
+    public bool Available { get; init; } = true;
+    public int Skill { get; init; }
+}
 public readonly record struct Intent(int Version, Motion Motion, Vector2 Direction, bool Run = false,
     bool Crouch = false, Interaction Interaction = Interaction.None, ushort? Target = null, long Sequence = 0);
 
-public sealed class CharacterAgent(AICharacter actor) : IAgent<Snapshot, Intent>, ISimulationAgent
+public sealed class CharacterAgent(AICharacter actor) : IAgent<Snapshot, Intent>, ISimulationAgent,
+    IGroupActionValidator<Intent>
 {
     private static readonly Dictionary<AIController, CharacterAgent> Active = new(ReferenceEqualityComparer.Instance);
     private AICharacter Actor => actor;
@@ -30,6 +35,9 @@ public sealed class CharacterAgent(AICharacter actor) : IAgent<Snapshot, Intent>
     private string feedback = "waiting";
     public int Commands { get; private set; }
     public int Attempts { get; private set; }
+    public int Skill { get; init; }
+    public long? LastExecutedPlanId { get; private set; }
+    public long LastExecutionStep { get; private set; }
     public string Feedback => feedback;
     private bool Owns => !actor.Removed && !actor.IsDead && !actor.IsPlayer
         && !actor.IsRemotelyControlled && actor.AIController == controller && controller is { Enabled: true };
@@ -74,7 +82,20 @@ public sealed class CharacterAgent(AICharacter actor) : IAgent<Snapshot, Intent>
     }
 
     public Snapshot Observe() => new(version, actor.WorldPosition, goal, actor.AnimController.InWater,
-        actor.IsClimbing, target?.ID, actor.SelectedSecondaryItem?.ID ?? actor.SelectedItem?.ID, node, feedback);
+        actor.IsClimbing, target?.ID, actor.SelectedSecondaryItem?.ID ?? actor.SelectedItem?.ID, node, feedback)
+        { Available = Owns && Able, Skill = Skill };
+
+    public bool CanExecute(GroupAction<Intent> assignment)
+    {
+        var action = assignment.Action;
+        if (!Owns || fault || action.Version != version || Active.GetValueOrDefault(controller) != this ||
+            !float.IsFinite(action.Direction.LengthSquared()) || !Enum.IsDefined(action.Motion) ||
+            !Enum.IsDefined(action.Interaction)) return false;
+        if (action.Target is { } id && (target is not { Removed: false } || Entity.FindEntityByID(id) != target))
+            return false;
+        return Able || (assignment.ExclusiveResource == null && action.Motion == Motion.Stop &&
+            action.Interaction == Interaction.None && !action.Crouch);
+    }
 
     public void ApplyAction(Intent action)
     {
@@ -110,6 +131,8 @@ public sealed class CharacterAgent(AICharacter actor) : IAgent<Snapshot, Intent>
             }
         }
         ready = true;
+        LastExecutedPlanId = context.ActivePlanId;
+        LastExecutionStep = context.SimulationStep;
     }
 
     private bool CanWrite => ready && AgentRuntime.IsRunning && Owns && Able && context.SimulationTime == AgentRuntime.Metrics.SimulationTime
