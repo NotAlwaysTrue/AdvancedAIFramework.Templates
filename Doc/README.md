@@ -2,13 +2,13 @@
 
 This Barotrauma 1.15.38.1 plugin demonstrates single-bot movement and centralized station assignment. [AdvancedAIFramework](https://github.com/NotAlwaysTrue/AdvancedAIFramework) (AAF) owns character input and route execution. The template owns policy, station reservations and console commands. The template has no direct dependency on PathFinding Overhaul (PFO).
 
-## Build the local navigation preview
+## Build the template with AAF 1.1.1
 
-Run these commands from the template repository root with .NET 8 or newer. Place this repository beside the corresponding AAF checkout. Build the preview compiler references and supply the local package source to the template. Use a fresh package directory when rebuilding the same preview version to avoid reusing an older copy.
+Run these commands from the template repository root with .NET 8 or newer. Place this repository beside the corresponding AAF checkout. Build the matching compiler references and supply the local package source to the template. Use a fresh package directory when rebuilding the same version to avoid reusing an older copy.
 
 ```powershell
 $feed = Join-Path (Resolve-Path ../AdvancedAIFramework) 'bin/Packages'
-dotnet pack ../AdvancedAIFramework/NuGet/AdvancedAIFramework.ReferenceAssemblies.csproj -c Release -p:PackageVersion=1.1.1-nav4 -o $feed
+dotnet pack ../AdvancedAIFramework/NuGet/AdvancedAIFramework.ReferenceAssemblies.csproj -c Release -o $feed
 foreach ($os in 'Windows','Linux','Mac') {
     foreach ($side in 'Client','Server') {
         dotnet build "CsProjectSource/${side}Project/$os$side.csproj" -c Release "-p:RestoreAdditionalProjectSources=$feed"
@@ -17,7 +17,7 @@ foreach ($os in 'Windows','Linux','Mac') {
 }
 ```
 
-The reference package has no PFO dependency. Install the AAF runtime separately to play.
+The template package and its AAF dependency use version `1.1.1`. Generated mods manage their own assembly versions. The reference package has no PFO dependency. Install the AAF runtime separately to play.
 
 Each target produces a plugin in `bin/<platform>/<target>`. To use the repository directly, change `ModName` in `CsProjectSource/BuildData.props` to a unique C# identifier. The build updates the manifests and assembly names. The binding owner and lowercase console prefix follow the same name.
 
@@ -29,7 +29,7 @@ Keep `$feed` from the previous step. The template installs the command guide as 
 
 ```powershell
 dotnet pack Templates/AAF.Templates.csproj -c Release -o bin/Packages
-dotnet new install ./bin/Packages/AdvancedAIFramework.Templates.1.1.1-nav4.nupkg
+dotnet new install ./bin/Packages/AdvancedAIFramework.Templates.1.1.1.nupkg
 dotnet new aaf -n MyCrew -o ../MyCrew
 dotnet build ../MyCrew/CsProjectSource/ClientProject/WindowsClient.csproj -c Release "-p:RestoreAdditionalProjectSources=$feed"
 dotnet build ../MyCrew/CsProjectSource/ServerProject/WindowsServer.csproj -c Release "-p:RestoreAdditionalProjectSources=$feed"

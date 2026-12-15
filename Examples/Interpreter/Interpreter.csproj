@@ -12,7 +12,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="AdvancedAIFramework.ReferenceAssemblies" Version="[1.1.1-nav4]" PrivateAssets="all" />
+    <PackageReference Include="AdvancedAIFramework.ReferenceAssemblies" Version="[1.1.1]" PrivateAssets="all" />
     <PackageReference Include="Barotrauma.ReferenceAssemblies.Vanilla" Version="1.15.38.1" />
     <PackageReference Include="Barotrauma.ReferenceAssemblies.Libraries" Version="1.15.38.1" />
     <PackageReference Include="System.Collections.Immutable" Version="9.0.0" />
