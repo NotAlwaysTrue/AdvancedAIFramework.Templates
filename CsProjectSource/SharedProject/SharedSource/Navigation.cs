@@ -1,9 +1,8 @@
 using System.Collections.Immutable;
 using AdvancedAIFramework.API;
-using Barotrauma.Plugins;
 using PathFindingRework;
 
-namespace AAFNavigation;
+namespace AAFExample;
 
 public readonly record struct NavigationObservation<T>(T Snapshot, ImmutableArray<NavQueryRequest> Requests,
     ImmutableArray<NavQueryResult> Results = default);
@@ -65,12 +64,4 @@ public abstract class NavigationAgent<T, A> : IAgent<NavigationObservation<T>, A
         }
         return new(status, status == ObservationStatus.Ready ? value with { Results = [.. results] } : default);
     }
-}
-
-// The optional bridge is delivered as a separate dependency. No session starts at plugin load.
-public sealed class Plugin : IBarotraumaPlugin
-{
-    public void Init() { }
-    public void OnContentLoaded() { }
-    public void Dispose() { }
 }

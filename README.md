@@ -1,35 +1,52 @@
-# AdvancedAIFramework templates
+# AdvancedAIFramework template
 
-Build a Barotrauma plugin using [AdvancedAIFramework](https://github.com/NotAlwaysTrue/AdvancedAIFramework) (AAF). Both templates target .NET 8 and Barotrauma 1.15.38.1. They reference installed mod DLLs without copying them into your output.
+This repository is one buildable [BaroPlugin](https://github.com/NotAlwaysTrue/BaroPlugin/tree/e10e489b8991b565e7ce47877abc2c54ebfcd0ca) mod for Barotrauma 1.15.38.1. The character controller, walking policy and PathFindingRework navigation adapter share one plugin entry point, namespace and content package.
 
-## Start with GitHub
+## Use the GitHub template
 
-1. Click **Use this template**, create your repository and clone it into `Barotrauma/LocalMods`. Use a unique C# identifier such as `MyCrew` for your mod name.
-2. Install AAF in `LocalMods/AdvancedAIFramework`. The navigation adapter also requires PathFinding Overhaul in `LocalMods/PathFindingRework`. Each dependency needs its DLLs under `bin/<platform>/<target>`.
-3. From your new repository root, use the .NET 8 SDK or newer to install the templates and generate **one** mod at the root. For navigation, replace the second command with `dotnet new aaf-navigation -n MyNav -o .`.
+1. Click **Use this template** on GitHub and clone your repository. The root is the mod directory. You can build it directly with the .NET 8 SDK or newer.
+2. Set `ModName` in `CsProjectSource/BuildData.props` to a unique C# identifier. The build updates both manifests and assembly names. The plugin uses the same name for its Harmony ID, binding owner and lowercase console prefix. Rename the example namespace in your IDE if desired.
+3. Configure the NuGet sources described below. Open `CsProjectSource/WindowsSolution.sln`, `LinuxSolution.sln` or `MacSolution.sln`, or build from the repository root.
 
 ```powershell
-dotnet new install ./Templates
-dotnet new aaf-character -n MyCrew -o .
-dotnet build -c Release -p:BuildTarget=Client
-dotnet build -c Release -p:BuildTarget=Server
+dotnet build CsProjectSource/ClientProject/WindowsClient.csproj -c Release
+dotnet build CsProjectSource/ServerProject/WindowsServer.csproj -c Release
 ```
 
-The generated `BUILD.md` describes dependency overrides, Linux and macOS builds, and how to run the mod. The root project excludes the template sources. Enable the required dependencies above your mod in the game.
+The shared logic lives in `CsProjectSource/SharedProject/SharedSource`. Each target produces one mod DLL under `bin/<platform>/<target>`. Place the mod in `LocalMods` to play. See [BUILD.md](BUILD.md) for the console commands and how to bind the navigation adapter.
 
-## Generate a separate project
+## Generate a named project
 
-After installing the templates, run either command from `LocalMods` to create an independent mod directory.
+To create a new folder with the namespace and manifests already renamed, run these commands from this repository. The generated folder includes only the mod files.
 
-| Command | Creates | Required sibling directories |
+```powershell
+dotnet new install .
+dotnet new aaf -n MyCrew -o ../MyCrew
+```
+
+The generated project includes both character control and navigation. For `MyCrew`, use `mycrew_walk` and `mycrew_release`.
+
+## Dependencies
+
+Both dependencies use standard `PackageReference` entries in `CsProjectSource/References.props`. NuGet selects the compiler references for the platform and target. Enable both runtime mods above your mod in the game.
+
+| NuGet package | Version | Runtime mod |
 |---|---|---|
-| `dotnet new aaf-character -n MyCrew` | A character controller with a walking policy | `AdvancedAIFramework` |
-| `dotnet new aaf-navigation -n MyNav` | A generic navigation adapter with no default policy | `AdvancedAIFramework`, `PathFindingRework` |
+| `AdvancedAIFramework.ReferenceAssemblies` | 1.0.0 | [AdvancedAIFramework](https://github.com/NotAlwaysTrue/AdvancedAIFramework) |
+| `PathFindingRework.ReferenceAssemblies` | 1.1.6 | [PathFinding Overhaul](https://github.com/NotAlwaysTrue/PathFindingOverhaul) |
 
-The generator renames the project, assembly, namespace and mod manifests. For the character template, `MyCrew` also sets the Harmony ID, binding owner and console commands (`mycrew_walk` and `mycrew_release`).
+### Local package sources
 
-## Build the original samples or package the templates
+Each mod builds and publishes its own package. See the manual workflows for [AdvancedAIFramework](https://github.com/NotAlwaysTrue/AdvancedAIFramework/blob/main/NuGet/PUBLISH.md) and [PathFinding Overhaul](https://github.com/NotAlwaysTrue/PathFindingOverhaul/blob/main/NuGet/PUBLISH.md). Leave `publish_version` blank to download a build-only artifact. You can use extracted Actions artifacts as local NuGet sources.
 
-From this repository root, run `dotnet build Templates/AAFExample -c Release` or `dotnet build Templates/AAFNavigation -c Release`. Both default to Windows Client. Add `-p:BuildTarget=Server` to build the server.
+To build local packages, run `./NuGet/Pack.ps1` in each source repository. Each script writes to its own `bin/Packages` directory. The commands below assume sibling folders named `AdvancedAIFramework` and `PathFindingRework`. To use those packages alongside your configured NuGet sources, run the following in PowerShell.
 
-To share both templates as one package, run `dotnet pack Templates/AAF.Templates.csproj -c Release -o bin/Packages`. To install from the package instead of the source folder, run `dotnet new install ./bin/Packages/AdvancedAIFramework.Templates.1.0.0.nupkg`.
+```powershell
+$aaf = (Resolve-Path ../AdvancedAIFramework/bin/Packages).Path
+$pfr = (Resolve-Path ../PathFindingRework/bin/Packages).Path
+dotnet build CsProjectSource/WindowsSolution.sln -c Release "-p:RestoreAdditionalProjectSources=$aaf%3B$pfr"
+```
+
+## Pack the template
+
+Run `dotnet pack Templates/AAF.Templates.csproj -c Release -o bin/Packages`. Install the resulting template with `dotnet new install ./bin/Packages/AdvancedAIFramework.Templates.1.0.0.nupkg`. The template package contains project sources only. The two reference packages stay in their source repositories.

@@ -1,8 +1,0 @@
-<PluginInfos>
-  <MainAssemblyInfo assemblypath="%ModDir%/bin/Windows/Client/AAFExampleClient.dll" platforms="Windows" targets="Client" />
-  <MainAssemblyInfo assemblypath="%ModDir%/bin/Windows/Server/AAFExampleServer.dll" platforms="Windows" targets="Server" />
-  <MainAssemblyInfo assemblypath="%ModDir%/bin/Linux/Client/AAFExampleClient.dll" platforms="Linux" targets="Client" />
-  <MainAssemblyInfo assemblypath="%ModDir%/bin/Linux/Server/AAFExampleServer.dll" platforms="Linux" targets="Server" />
-  <MainAssemblyInfo assemblypath="%ModDir%/bin/Mac/Client/AAFExampleClient.dll" platforms="Mac" targets="Client" />
-  <MainAssemblyInfo assemblypath="%ModDir%/bin/Mac/Server/AAFExampleServer.dll" platforms="Mac" targets="Server" />
-</PluginInfos>

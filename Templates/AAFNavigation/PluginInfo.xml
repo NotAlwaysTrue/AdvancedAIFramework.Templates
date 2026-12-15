@@ -1,8 +1,0 @@
-<PluginInfos>
-  <MainAssemblyInfo assemblypath="%ModDir%/bin/Windows/Client/AAFNavigationClient.dll" platforms="Windows" targets="Client" />
-  <MainAssemblyInfo assemblypath="%ModDir%/bin/Windows/Server/AAFNavigationServer.dll" platforms="Windows" targets="Server" />
-  <MainAssemblyInfo assemblypath="%ModDir%/bin/Linux/Client/AAFNavigationClient.dll" platforms="Linux" targets="Client" />
-  <MainAssemblyInfo assemblypath="%ModDir%/bin/Linux/Server/AAFNavigationServer.dll" platforms="Linux" targets="Server" />
-  <MainAssemblyInfo assemblypath="%ModDir%/bin/Mac/Client/AAFNavigationClient.dll" platforms="Mac" targets="Client" />
-  <MainAssemblyInfo assemblypath="%ModDir%/bin/Mac/Server/AAFNavigationServer.dll" platforms="Mac" targets="Server" />
-</PluginInfos>
