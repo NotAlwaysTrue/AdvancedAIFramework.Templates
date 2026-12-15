@@ -2,6 +2,6 @@
   <ItemGroup>
     <PackageReference Include="System.Collections.Immutable" Version="9.0.0" />
     <PackageReference Include="AdvancedAIFramework.ReferenceAssemblies" Version="1.0.0" PrivateAssets="all" />
-    <PackageReference Include="PathFindingRework.ReferenceAssemblies" Version="1.1.6" PrivateAssets="all" />
+    <PackageReference Include="PathFindingOverhaul.ReferenceAssemblies" Version="1.1.6" PrivateAssets="all" />
   </ItemGroup>
 </Project>

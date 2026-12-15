@@ -1,13 +1,13 @@
 using System.Collections.Immutable;
 using AdvancedAIFramework.API;
-using PathFindingRework;
+using PathFindingOverhaul;
 
 namespace AAFExample;
 
 public readonly record struct NavigationObservation<T>(T Snapshot, ImmutableArray<NavQueryRequest> Requests,
     ImmutableArray<NavQueryResult> Results = default);
 
-/// <summary>Owns one PFR lease per live binding. PFR shares the underlying worker pool and snapshot.</summary>
+/// <summary>Owns one PFO lease per live binding. PFO shares the underlying worker pool and snapshot.</summary>
 public abstract class NavigationAgent<T, A> : IAgent<NavigationObservation<T>, A>,
     IObservationEnricher<NavigationObservation<T>>
 {

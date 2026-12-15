@@ -1,6 +1,6 @@
 # AdvancedAIFramework template
 
-This repository is one buildable [BaroPlugin](https://github.com/NotAlwaysTrue/BaroPlugin/tree/e10e489b8991b565e7ce47877abc2c54ebfcd0ca) mod for Barotrauma 1.15.38.1. The character controller, walking policy and PathFindingRework navigation adapter share one plugin entry point, namespace and content package.
+This repository is one buildable [BaroPlugin](https://github.com/NotAlwaysTrue/BaroPlugin/tree/e10e489b8991b565e7ce47877abc2c54ebfcd0ca) mod for Barotrauma 1.15.38.1. The character controller, walking policy and PathFindingOverhaul navigation adapter share one plugin entry point, namespace and content package.
 
 ## Use the GitHub template
 
@@ -33,18 +33,18 @@ Both dependencies use standard `PackageReference` entries in `CsProjectSource/Re
 | NuGet package | Version | Runtime mod |
 |---|---|---|
 | `AdvancedAIFramework.ReferenceAssemblies` | 1.0.0 | [AdvancedAIFramework](https://github.com/NotAlwaysTrue/AdvancedAIFramework) |
-| `PathFindingRework.ReferenceAssemblies` | 1.1.6 | [PathFinding Overhaul](https://github.com/NotAlwaysTrue/PathFindingOverhaul) |
+| `PathFindingOverhaul.ReferenceAssemblies` | 1.1.6 | [PathFinding Overhaul](https://github.com/NotAlwaysTrue/PathFindingOverhaul) |
 
 ### Local package sources
 
 Each mod builds and publishes its own package. See the manual workflows for [AdvancedAIFramework](https://github.com/NotAlwaysTrue/AdvancedAIFramework/blob/main/NuGet/PUBLISH.md) and [PathFinding Overhaul](https://github.com/NotAlwaysTrue/PathFindingOverhaul/blob/main/NuGet/PUBLISH.md). Leave `publish_version` blank to download a build-only artifact. You can use extracted Actions artifacts as local NuGet sources.
 
-To build local packages, run `./NuGet/Pack.ps1` in each source repository. Each script writes to its own `bin/Packages` directory. The commands below assume sibling folders named `AdvancedAIFramework` and `PathFindingRework`. To use those packages alongside your configured NuGet sources, run the following in PowerShell.
+To build local packages, run `./NuGet/Pack.ps1` in each source repository. Each script writes to its own `bin/Packages` directory. The commands below assume sibling folders named `AdvancedAIFramework` and `PathFindingOverhaul`. To use those packages alongside your configured NuGet sources, run the following in PowerShell.
 
 ```powershell
 $aaf = (Resolve-Path ../AdvancedAIFramework/bin/Packages).Path
-$pfr = (Resolve-Path ../PathFindingRework/bin/Packages).Path
-dotnet build CsProjectSource/WindowsSolution.sln -c Release "-p:RestoreAdditionalProjectSources=$aaf%3B$pfr"
+$pfo = (Resolve-Path ../PathFindingOverhaul/bin/Packages).Path
+dotnet build CsProjectSource/WindowsSolution.sln -c Release "-p:RestoreAdditionalProjectSources=$aaf%3B$pfo"
 ```
 
 ## Pack the template

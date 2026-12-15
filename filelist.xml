@@ -1,5 +1,5 @@
 <ContentPackage name="AAFExample">
   <Dependency identifier="aaf" names="AdvancedAIFramework" order="Above" />
-  <Dependency identifier="pfr" names="PathFinding Overhaul" order="Above" />
+  <Dependency identifier="pfo" names="PathFinding Overhaul" order="Above" />
   <PluginInfo file="%ModDir%/PluginInfo.xml" />
 </ContentPackage>

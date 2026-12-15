@@ -5,7 +5,7 @@
     <PackageId>AdvancedAIFramework.Templates</PackageId>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Authors>AdvancedAIFramework</Authors>
-    <Description>One BaroPlugin project for character control and PathFindingRework navigation with AdvancedAIFramework.</Description>
+    <Description>One BaroPlugin project for character control and PathFindingOverhaul navigation with AdvancedAIFramework.</Description>
     <NoBuild>true</NoBuild>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <EnableDefaultItems>false</EnableDefaultItems>
