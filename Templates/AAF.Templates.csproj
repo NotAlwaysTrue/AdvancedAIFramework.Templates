@@ -3,10 +3,10 @@
     <TargetFramework>net8.0</TargetFramework>
     <PackageType>Template</PackageType>
     <PackageId>AdvancedAIFramework.Templates</PackageId>
-    <PackageVersion>1.1.0</PackageVersion>
+    <PackageVersion>1.1.1-nav4</PackageVersion>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Authors>AdvancedAIFramework</Authors>
-    <Description>One BaroPlugin project for character control and PathFindingOverhaul navigation with AdvancedAIFramework.</Description>
+    <Description>A Barotrauma plugin for character control, team tasks and navigation with AdvancedAIFramework.</Description>
     <NoBuild>true</NoBuild>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <EnableDefaultItems>false</EnableDefaultItems>
@@ -15,8 +15,12 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="../README.md" Pack="true" PackagePath="/" />
+    <Content Include="../Doc/BUILD.md" Pack="true" PackagePath="content/Doc/" />
+    <Content Include="../Examples/Interpreter/Doc/README.md" Pack="true" PackagePath="Examples/Interpreter/Doc/" />
+    <Content Include="../Examples/Interpreter/*.cs;../Examples/Interpreter/*.csproj;../Examples/Interpreter/*.xml"
+             Pack="true" PackagePath="Examples/Interpreter/" />
     <Content Include="../.template.config/template.json" Pack="true" PackagePath="content/.template.config/" />
-    <Content Include="../.editorconfig;../.gitignore;../filelist.xml;../PluginInfo.xml;../BUILD.md"
+    <Content Include="../.editorconfig;../.gitignore;../filelist.xml;../PluginInfo.xml"
              Pack="true" PackagePath="content/" />
     <Content Include="../CsProjectSource/**/*"
              Exclude="../CsProjectSource/**/bin/**;../CsProjectSource/**/obj/**;../CsProjectSource/**/.vs/**;../CsProjectSource/**/.vscode/**;../CsProjectSource/**/.idea/**;../CsProjectSource/**/*.user;../CsProjectSource/**/UserBuildData.props"

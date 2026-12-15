@@ -1,40 +1,64 @@
 using AdvancedAIFramework.API;
+using AdvancedAIFramework.Navigation;
 using Microsoft.Xna.Framework;
-using PathFindingOverhaul;
 using System.Collections.Immutable;
 
 namespace AAFExample;
 
 public readonly record struct TeamTask(string Id, Vector2 Position, int Priority = 0, int RequiredSkill = 0,
-    bool QueryPath = true, bool RequirePathData = false);
+    bool QueryPath = true, bool RequirePathData = false, ushort? ItemId = null, long GoalVersion = 1)
+{
+    public NavigationGoal Goal => new(Position, GoalVersion, ItemId);
 
-public readonly record struct Station(TeamTask Task, GroupMemberKey? ReservedBy)
+    internal Intent Navigate(int version, long lease) => new(version, Motion.Navigate, default)
+    {
+        Station = Id, ReservationVersion = lease, Goal = Goal, AllowReplan = true
+    };
+}
+
+public readonly record struct Station(TeamTask Task, GroupMemberKey? ReservedBy, long ReservationVersion,
+    ImmutableHashSet<long> CoolingDown)
 {
     public bool Eligible(GroupMember<Snapshot> member) =>
         member.Observation.Available && member.Observation.Skill >= Task.RequiredSkill &&
-        (ReservedBy == null || ReservedBy == member.Key);
+        (ReservedBy == null || ReservedBy == member.Key) && !CoolingDown.Contains(member.Key.BindingId);
 }
 
-public readonly record struct PathCost(int InputIndex, NavQueryStatus Status, float? Cost);
+public readonly record struct PathCost(int InputIndex, NavigationCost Result);
 
 public sealed record TeamObservation(ImmutableArray<Station> Stations)
 {
-    public long NavigationRound { get; init; }
-    public long NavigationFrame { get; init; }
+    internal long? ServiceVersion { get; init; }
+    internal long ServiceRound { get; init; }
     public ImmutableDictionary<(GroupMemberKey Member, string Task), PathCost> Costs { get; init; }
         = ImmutableDictionary<(GroupMemberKey, string), PathCost>.Empty;
 
+    public bool Eligible(Station station, GroupMember<Snapshot> member) =>
+        station.Eligible(member) && !Stations.Any(s => s.ReservedBy == member.Key && s.Task.Id != station.Task.Id);
+
     public float? Cost(Station station, GroupMember<Snapshot> member)
     {
-        if (!station.Eligible(member)) return null;
+        if (!Eligible(station, member)) return null;
         if (!station.Task.QueryPath) return Vector2.Distance(member.Observation.Position, station.Task.Position);
-        if (Costs.TryGetValue((member.Key, station.Task.Id), out var value) && value.Status == NavQueryStatus.Success
-            && value.Cost is float cost && float.IsFinite(cost) && cost >= 0) return cost;
+        if (!Costs.TryGetValue((member.Key, station.Task.Id), out var value)) return null;
+        if (value.Result is { Status: NavigationStatus.Success, Cost: var cost } &&
+            float.IsFinite(cost) && cost >= 0) return cost;
+
+        // Water, ladders and moving hatches can briefly invalidate a fresh start projection.
+        // The existing full route still owns its interactions and bounded progress checks.
+        var p = member.Observation.Progress;
+        bool swimming = member.Observation.InWater && p is
+            { State: NavigationState.Following, Generation: > 0, Request: > 0, PlanId: not null, Arrived: false };
+        if (station.ReservedBy == member.Key && p.Station == station.Task.Id &&
+            p.ReservationVersion == station.ReservationVersion && p.GoalVersion == station.Task.GoalVersion &&
+            p.QueryStatus == NavigationStatus.Success &&
+            (swimming || p.State is NavigationState.Operating or NavigationState.Climbing or NavigationState.Leaving) &&
+            value.Result.Status is NavigationStatus.NoProjection or NavigationStatus.Unreachable) return 0;
         return null;
     }
 }
 
-/// <summary>Assign one bot per station. The example uses straight-line movement in an open compartment.</summary>
+/// <summary>Assign at most one station per member. Only the character executor decides arrival.</summary>
 public sealed class TeamPolicy : IGroupPolicy<TeamObservation, Snapshot, Intent>
 {
     public ValueTask<GroupPlan<Intent>> DecideGroupAsync(GroupSnapshot<TeamObservation, Snapshot> input,
@@ -63,12 +87,8 @@ public sealed class TeamPolicy : IGroupPolicy<TeamObservation, Snapshot, Intent>
             }
             if (winner < 0) continue;
             var chosen = input.Members[winner];
-            var body = chosen.Observation;
-            var delta = station.Task.Position - body.Position;
-            bool arrived = body.InWater ? delta.LengthSquared() <= 144 : Math.Abs(delta.X) <= 12;
-            var motion = arrived ? Motion.Stop : body.InWater ? Motion.Swim : Motion.Walk;
-            var direction = arrived ? Vector2.Zero : body.InWater ? Vector2.Normalize(delta) : new Vector2(Math.Sign(delta.X), 0);
-            actions[winner] = new(chosen.Key, new Intent(body.Version, motion, direction), station.Task.Id);
+            var action = station.Task.Navigate(chosen.Observation.Version, station.ReservationVersion);
+            actions[winner] = new(chosen.Key, action, station.Task.Id);
         }
         return ValueTask.FromResult(new GroupPlan<Intent>(input.Frame, actions.MoveToImmutable()));
     }

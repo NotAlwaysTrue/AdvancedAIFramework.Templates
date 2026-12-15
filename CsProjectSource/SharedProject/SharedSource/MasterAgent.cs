@@ -1,5 +1,5 @@
 using AdvancedAIFramework.API;
-using PathFindingOverhaul;
+using AdvancedAIFramework.Navigation;
 using System.Collections.Immutable;
 
 namespace AAFExample;
@@ -14,7 +14,10 @@ public sealed class TeamReservations
     public long Version { get; private set; }
     public GroupMemberKey? Owner(string id) => leases.TryGetValue(id, out var lease) ? lease.Owner : null;
 
-    // Keep release revisions, including a reserve-and-release between two simulation callbacks.
+    // A free station's next token is predictable from its last change, even across unrelated commits.
+    internal long LeaseVersion(string id) =>
+        leases.TryGetValue(id, out var lease) ? lease.Version : revisions.GetValueOrDefault(id) + 1;
+
     internal long VersionFor(ImmutableArray<TeamTask> tasks)
     {
         long latest = 0;
@@ -25,9 +28,9 @@ public sealed class TeamReservations
     public bool TryReserve(string id, GroupMemberKey owner, out StationLease lease)
     {
         if (leases.TryGetValue(id, out lease)) return false;
-        lease = new(id, owner, ++Version);
+        lease = new(id, owner, LeaseVersion(id));
         leases.Add(id, lease);
-        revisions[id] = Version;
+        revisions[id] = ++Version;
         return true;
     }
 
@@ -43,89 +46,155 @@ public sealed class TeamReservations
 public sealed class MasterAgent : IGroupAgent<TeamObservation, Snapshot, Intent>
 {
     private readonly ImmutableArray<TeamTask> tasks;
-    private readonly bool needsNavigation;
     private readonly Dictionary<string, StationLease> held = new(StringComparer.Ordinal);
+    private readonly Dictionary<long, Func<NavigationProgress>> progress = new();
+    private readonly Dictionary<(long Binding, string Station), double> cooldowns = new();
+    private readonly Func<bool>? targetValid;
+    private GroupContext context = null!;
+    private double retainedUntil;
+    private long retainedRoster;
     public TeamReservations Reservations { get; }
-    public TeamNavigation Navigation { get; }
+    public TeamNavigation Navigation { get; } = new();
     public long ResourceVersion => Reservations.VersionFor(tasks);
-    public bool IsValid => !needsNavigation || Navigation.IsValid;
+    public bool IsValid
+    {
+        get
+        {
+            if (retainedUntil > 0 && (context.SimulationTime >= retainedUntil ||
+                context.RosterVersion != retainedRoster || AgentRuntime.FindGroup(context.Id)?.State != AgentState.Running))
+                ReleaseAll();
+            return targetValid?.Invoke() ?? true;
+        }
+    }
     public GroupPlan<Intent>? Plan { get; private set; }
-    public TeamObservation? LastObservation { get; private set; }
 
     public MasterAgent(IEnumerable<TeamTask> tasks, TeamReservations? reservations = null,
-        NavQueryOptions? queryOptions = null)
+        Func<bool>? targetValid = null)
     {
         this.tasks = [.. tasks.OrderByDescending(t => t.Priority).ThenBy(t => t.Id, StringComparer.Ordinal)];
-        needsNavigation = this.tasks.Any(t => t.QueryPath);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var task in this.tasks)
             if (string.IsNullOrWhiteSpace(task.Id) || !ids.Add(task.Id) || !float.IsFinite(task.Position.LengthSquared())
-                || (task.RequirePathData && !task.QueryPath))
-                throw new ArgumentException("Each station needs a unique ID, finite position and valid query settings.");
+                || (task.RequirePathData && !task.QueryPath) || (task.ItemId.HasValue && targetValid == null))
+                throw new ArgumentException("Each station needs a unique ID, finite position, valid query settings and live item check.");
         Reservations = reservations ?? new();
-        Navigation = new() { Options = queryOptions ?? new(NavQueryMode.LowLatency) };
+        this.targetValid = targetValid;
     }
 
-    public void OnAttached(GroupContext context)
+    public void OnAttached(GroupContext value) => context = value;
+
+    // Read live terminal progress before AAF revokes member actions, even between two observations.
+    public void Track(long bindingId, Func<NavigationProgress> read) => progress.Add(bindingId, read);
+    public NavigationProgress? Progress(long bindingId) => progress.GetValueOrDefault(bindingId)?.Invoke();
+
+    public TeamObservation Observe()
     {
-        if (needsNavigation) Navigation.Open();
-    }
+        foreach (var pair in cooldowns)
+            if (pair.Value <= context.SimulationTime) cooldowns.Remove(pair.Key);
+        foreach (var binding in progress.Keys)
+            if (AgentRuntime.Find(binding) == null) progress.Remove(binding);
 
-    public TeamObservation Observe() => new([.. tasks.Select(t => new Station(t, Reservations.Owner(t.Id)))]);
+        return new([.. tasks.Select(task => new Station(task, Reservations.Owner(task.Id),
+            Reservations.LeaseVersion(task.Id), cooldowns.Keys.Where(k => k.Station == task.Id)
+                .Select(k => k.Binding).ToImmutableHashSet()))]);
+    }
 
     public bool ValidatePlan(GroupSnapshot<TeamObservation, Snapshot> snapshot, GroupPlan<Intent> plan)
     {
-        LastObservation = snapshot.Global;
+        if (targetValid?.Invoke() == false || snapshot.Frame.ResourceVersion != ResourceVersion) return false;
+        // Costs can become stale between collection and publication, even within one round.
+        if (snapshot.Global.ServiceVersion is long versionAtQuery &&
+            (versionAtQuery != NavigationServices.Version ||
+             snapshot.Global.ServiceRound != NavigationServices.Current?.RoundId)) return false;
         var members = snapshot.Members.ToDictionary(m => m.Key);
         var stations = snapshot.Global.Stations.ToDictionary(s => s.Task.Id, StringComparer.Ordinal);
         foreach (var action in plan.Actions)
         {
-            if (!members.TryGetValue(action.Key, out var member) || action.Action.Version != member.Observation.Version)
-                return false;
+            if (!members.TryGetValue(action.Key, out var member)) return false;
+            int version = member.Observation.Version;
             if (action.ExclusiveResource is not { } id)
             {
-                if (action.Action.Motion != Motion.Stop || action.Action.Interaction != Interaction.None) return false;
+                if (action.Action != new Intent(version, Motion.Stop, default)) return false;
                 continue;
             }
             if (!stations.TryGetValue(id, out var station) || station.ReservedBy != Reservations.Owner(id) ||
-                snapshot.Global.Cost(station, member) == null) return false;
+                station.ReservationVersion != Reservations.LeaseVersion(id) ||
+                action.Action != station.Task.Navigate(version, station.ReservationVersion) ||
+                snapshot.Global.Cost(station, member) is not float cost || !float.IsFinite(cost)) return false;
         }
         return true;
     }
 
     public void OnPlanCommitted(GroupPlan<Intent> plan)
     {
+        retainedUntil = 0;
         var retained = new HashSet<string>(StringComparer.Ordinal);
         foreach (var action in plan.Actions)
         {
             if (action.ExclusiveResource is not { } id) continue;
             retained.Add(id);
-            if (held.ContainsKey(id)) continue;
-            if (Reservations.TryReserve(id, action.Key, out var lease)) held.Add(id, lease);
-            else if (lease.Owner != action.Key) throw new InvalidOperationException($"Station {id} already occupied.");
+            if (!held.TryGetValue(id, out var lease))
+            {
+                if (!Reservations.TryReserve(id, action.Key, out lease))
+                    throw new InvalidOperationException($"Station {id} already occupied.");
+                held.Add(id, lease);
+            }
+            if (lease.Owner != action.Key || lease.Version != action.Action.ReservationVersion)
+                throw new InvalidOperationException($"Unexpected lease for {id}.");
         }
         foreach (var pair in held)
         {
             if (retained.Contains(pair.Key)) continue;
-            Reservations.Release(pair.Value);
+            Release(pair.Value);
             held.Remove(pair.Key);
         }
         Plan = plan;
     }
 
-    private void Release()
+    private bool Failed(StationLease lease) =>
+        Progress(lease.Owner.BindingId) is { State: NavigationState.Failed } failure &&
+        failure.Station == lease.StationId && failure.ReservationVersion == lease.Version;
+
+    private void Release(StationLease lease)
     {
-        foreach (var lease in held.Values) Reservations.Release(lease);
+        if (!Reservations.Release(lease)) return;
+        if (Failed(lease))
+            cooldowns[(lease.Owner.BindingId, lease.StationId)] = context.SimulationTime + 5;
+    }
+
+    private void ReleaseAll()
+    {
+        retainedUntil = 0;
+        foreach (var lease in held.Values) Release(lease);
         held.Clear();
         Plan = null;
     }
 
-    public void OnPlanInvalidated(long decisionId, GroupInvalidation reason) => Release();
+    public void OnPlanInvalidated(long decisionId, GroupInvalidation reason)
+    {
+        // AAF revokes every input on a member failure. Keep unrelated leases for the
+        // replacement decision, bounded by the original deadline and roster.
+        if (reason == GroupInvalidation.ExecutionFailed && Plan is { } plan &&
+            plan.ExpiresAt > context.SimulationTime && held.Values.Any(Failed))
+        {
+            foreach (var pair in held)
+            {
+                if (!Failed(pair.Value)) continue;
+                Release(pair.Value);
+                held.Remove(pair.Key);
+            }
+            retainedUntil = held.Count == 0 ? 0 : plan.ExpiresAt;
+            retainedRoster = context.RosterVersion;
+            Plan = null;
+            return;
+        }
+        ReleaseAll();
+    }
 
     public void OnDetached(AgentStopReason reason)
     {
-        Release();
-        Navigation.Dispose();
-        LastObservation = null;
+        ReleaseAll();
+        progress.Clear();
+        cooldowns.Clear();
     }
 }

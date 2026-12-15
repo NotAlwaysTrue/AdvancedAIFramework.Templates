@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PlatformName Condition="'$(PlatformName)' == ''">Windows</PlatformName>
+    <BuildTarget Condition="'$(BuildTarget)' == ''">Client</BuildTarget>
+    <AssemblyName>AAF.InterpreterExample$(BuildTarget)</AssemblyName>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputPath>bin/$(PlatformName)/$(BuildTarget)/</OutputPath>
+    <IntermediateOutputPath>obj/$(PlatformName)/$(BuildTarget)/$(Configuration)/</IntermediateOutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="AdvancedAIFramework.ReferenceAssemblies" Version="[1.1.1-nav4]" PrivateAssets="all" />
+    <PackageReference Include="Barotrauma.ReferenceAssemblies.Vanilla" Version="1.15.38.1" />
+    <PackageReference Include="Barotrauma.ReferenceAssemblies.Libraries" Version="1.15.38.1" />
+    <PackageReference Include="System.Collections.Immutable" Version="9.0.0" />
+    <AssemblyMetadata Include="GameVersion" Value="1.15.38.1" />
+  </ItemGroup>
+</Project>

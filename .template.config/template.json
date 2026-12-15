@@ -14,12 +14,12 @@
       "generator": "casing",
       "parameters": { "source": "name", "toLower": true },
       "replaces": "aafexample",
-      "onlyIf": [ { "before": "_walk" }, { "before": "_team" }, { "before": "_release" } ]
+      "onlyIf": [ { "before": "_walk" }, { "before": "_team" }, { "before": "_path" }, { "before": "_release" } ]
     }
   },
   "sources": [
     {
-      "include": [ "CsProjectSource/**/*", ".editorconfig", ".gitignore", "filelist.xml", "PluginInfo.xml", "BUILD.md" ],
+      "include": [ "CsProjectSource/**/*", ".editorconfig", ".gitignore", "filelist.xml", "PluginInfo.xml", "Doc/BUILD.md" ],
       "exclude": [ "**/bin/**", "**/obj/**", "**/.vs/**", "**/.vscode/**", "**/.idea/**", "**/*.user", "**/UserBuildData.props" ]
     }
   ]

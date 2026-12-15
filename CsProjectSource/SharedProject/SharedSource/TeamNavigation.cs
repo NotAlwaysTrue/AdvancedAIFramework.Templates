@@ -1,93 +1,79 @@
 using AdvancedAIFramework.API;
-using PathFindingOverhaul;
+using AdvancedAIFramework.Navigation;
 using System.Collections.Immutable;
 
 namespace AAFExample;
 
-/// <summary>One PFO session per team. A batch is submitted from the simulation thread at capture time.</summary>
-public sealed class TeamNavigation : IGroupObservationEnricher<TeamObservation, Snapshot>, IDisposable
+/// <summary>Submit a value-only cost batch at capture time. AAF owns the service and its session.</summary>
+public sealed class TeamNavigation : IGroupObservationEnricher<TeamObservation, Snapshot>
 {
-    private readonly record struct QueryKey(GroupMemberKey Member, TeamTask Task, int Index);
-    private static readonly NavQueryProfile Profile = new(NavQueryType.Humanoid)
-    {
-        Width = 40, Height = 150, GroundCenterHeight = 108, CanWalk = true, CanSwim = true, Species = "human"
-    };
-    private NavQuerySession? session;
-    private long round;
-    public NavQueryOptions Options { get; init; } = new(NavQueryMode.LowLatency);
-    public bool IsValid => session != null && round == NavMeshQuery.CurrentRoundId;
-
-    internal void Open()
-    {
-        session = NavMeshQuery.OpenSession();
-        round = NavMeshQuery.CurrentRoundId;
-    }
-
-    public void Dispose()
-    {
-        session?.Dispose();
-        session = null;
-    }
+    public long QueryCount { get; private set; }
 
     public async ValueTask<ObservationResult<TeamObservation>> EnrichAsync(
         GroupSnapshot<TeamObservation, Snapshot> snapshot, int queryBudget, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var requests = new List<NavQueryRequest>();
-        var keys = new List<QueryKey>();
+        var requests = new List<NavigationRequest>();
+        var keys = new List<(GroupMemberKey Member, Station Station)>();
         foreach (var station in snapshot.Global.Stations)
         {
             if (!station.Task.QueryPath) continue;
             foreach (var member in snapshot.Members)
             {
-                if (!station.Eligible(member)) continue;
+                if (!snapshot.Global.Eligible(station, member)) continue;
                 if (requests.Count >= queryBudget)
                 {
-                    if (station.Task.RequirePathData)
+                    if (station.Task.RequirePathData || station.ReservedBy.HasValue)
                         return new(ObservationStatus.Skip, snapshot.Global)
                             { Reason = $"Query budget exhausted for #{member.Key.BindingId} {station.Task.Id}" };
                     break;
                 }
-                keys.Add(new(member.Key, station.Task, requests.Count));
-                requests.Add(new(NavQueryKind.GetPathCost, Profile, member.Observation.Position, station.Task.Position));
+                keys.Add((member.Key, station));
+                requests.Add(new(member.Observation.Profile, member.Observation.Position, station.Task.Position));
             }
         }
         if (requests.Count == 0) return new(ObservationStatus.Ready, snapshot.Global);
-        if (!IsValid) return new(ObservationStatus.Cancelled, snapshot.Global);
-        long expected = round, frame = NavMeshQuery.CurrentFrame;
-        var results = await NavMeshQuery.QueryBatchAsync(requests, Options, token).ConfigureAwait(false);
+        long version = NavigationServices.Version;
+        var service = NavigationServices.Current;
+        if (service == null)
+            return new(ObservationStatus.Skip, snapshot.Global) { Reason = nameof(NavigationStatus.MissingService) };
+        long round = service.RoundId, frame = service.Frame;
+        QueryCount += requests.Count;
+        var results = await service.CostsAsync(requests, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
-        if (keys.Count != results.Length)
-            return new(ObservationStatus.Failed, snapshot.Global) { Reason = "PFO result count mismatch" };
+        if (results.Length != keys.Count)
+            return new(ObservationStatus.Failed, snapshot.Global) { Reason = "Cost batch size mismatch" };
+        if (version != NavigationServices.Version || service != NavigationServices.Current || round != service.RoundId)
+            return new(ObservationStatus.Cancelled, snapshot.Global) { Reason = "Navigation service or round changed" };
 
-        // PFO returns a positional array. Never compact the result list before matching its input indices.
         var costs = ImmutableDictionary.CreateBuilder<(GroupMemberKey, string), PathCost>();
-        foreach (var key in keys)
+        for (int i = 0; i < results.Length; i++)
         {
-            var result = results[key.Index];
+            var (member, station) = keys[i];
+            var result = results[i];
             var status = result.Status;
-            if (result.RoundId != expected || status is NavQueryStatus.Cancelled or NavQueryStatus.RoundEnded)
-                return new(ObservationStatus.Cancelled, snapshot.Global) { Reason = "PFO cancelled or round changed" };
-            bool hasSnapshot = status is NavQueryStatus.Success or NavQueryStatus.NoProjection or NavQueryStatus.Unreachable;
-            if ((hasSnapshot && (frame <= 0 || result.SubmitFrame != frame || result.SnapshotFrame != frame)) ||
-                (result.SubmitFrame != 0 && result.SubmitFrame != frame) ||
-                (result.SnapshotFrame != 0 && result.SnapshotFrame != frame))
-                return new(ObservationStatus.Cancelled, snapshot.Global) { Reason = "PFO frame mismatch" };
-
-            if (status == NavQueryStatus.Success && (!float.IsFinite(result.Cost) || result.Cost < 0))
-                status = NavQueryStatus.InternalError;
-            if (key.Task.RequirePathData && status is not (NavQueryStatus.Success or NavQueryStatus.NoProjection or NavQueryStatus.Unreachable))
+            if (status is NavigationStatus.Cancelled or NavigationStatus.RoundEnded)
+                return new(ObservationStatus.Cancelled, snapshot.Global) { Reason = status.ToString() };
+            if (status is NavigationStatus.Success or NavigationStatus.NoProjection or NavigationStatus.Unreachable)
             {
-                var outcome = status is NavQueryStatus.InvalidInput or NavQueryStatus.InternalError
-                    ? ObservationStatus.Failed : ObservationStatus.Skip;
-                return new(outcome, snapshot.Global) { Reason = $"PFO #{key.Member.BindingId} {key.Task.Id} {status}" };
+                if (frame <= 0 || result.RoundId != round || result.SubmitFrame != frame ||
+                    result.SnapshotFrame < frame || result.SnapshotFrame > service.Frame)
+                    return new(ObservationStatus.Cancelled, snapshot.Global) { Reason = "Cost snapshot mismatch" };
+                if (status == NavigationStatus.Success && (!float.IsFinite(result.Cost) || result.Cost < 0))
+                    status = NavigationStatus.InternalError;
             }
-            costs.Add((key.Member, key.Task.Id), new(key.Index, status,
-                status == NavQueryStatus.Success ? result.Cost : null));
+
+            // A skipped decision preserves the live lease only until the existing plan expires.
+            if ((station.ReservedBy.HasValue || station.Task.RequirePathData) &&
+                status is not (NavigationStatus.Success or NavigationStatus.NoProjection or NavigationStatus.Unreachable))
+                return new(ObservationStatus.Skip, snapshot.Global)
+                    { Reason = $"Cost #{member.BindingId} {station.Task.Id} {status}" };
+
+            costs.Add((member, station.Task.Id), new(i, result with { Status = status }));
         }
         return new(ObservationStatus.Ready, snapshot.Global with
         {
-            NavigationRound = expected, NavigationFrame = frame, Costs = costs.ToImmutable()
+            Costs = costs.ToImmutable(), ServiceVersion = version, ServiceRound = round
         });
     }
 }
