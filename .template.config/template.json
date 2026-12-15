@@ -20,7 +20,7 @@
   "sources": [
     {
       "include": [ "CsProjectSource/**/*", ".editorconfig", ".gitignore", "filelist.xml", "PluginInfo.xml", "BUILD.md" ],
-      "exclude": [ "**/bin/**", "**/obj/**", "**/.vs/**", "**/.idea/**", "**/*.user", "**/UserBuildData.props" ]
+      "exclude": [ "**/bin/**", "**/obj/**", "**/.vs/**", "**/.vscode/**", "**/.idea/**", "**/*.user", "**/UserBuildData.props" ]
     }
   ]
 }

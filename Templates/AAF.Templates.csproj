@@ -18,7 +18,7 @@
     <Content Include="../.editorconfig;../.gitignore;../filelist.xml;../PluginInfo.xml;../BUILD.md"
              Pack="true" PackagePath="content/" />
     <Content Include="../CsProjectSource/**/*"
-             Exclude="../CsProjectSource/**/bin/**;../CsProjectSource/**/obj/**;../CsProjectSource/**/.vs/**;../CsProjectSource/**/.idea/**;../CsProjectSource/**/*.user;../CsProjectSource/**/UserBuildData.props"
+             Exclude="../CsProjectSource/**/bin/**;../CsProjectSource/**/obj/**;../CsProjectSource/**/.vs/**;../CsProjectSource/**/.vscode/**;../CsProjectSource/**/.idea/**;../CsProjectSource/**/*.user;../CsProjectSource/**/UserBuildData.props"
              Pack="true" PackagePath="content/CsProjectSource/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
