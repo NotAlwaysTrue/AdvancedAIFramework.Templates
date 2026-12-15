@@ -1,0 +1,10 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "AdvancedAIFramework",
+  "identity": "AdvancedAIFramework.Navigation",
+  "name": "Barotrauma AAF PathFindingRework adapter",
+  "shortName": "aaf-navigation",
+  "tags": { "language": "C#", "type": "project" },
+  "sourceName": "AAFNavigation",
+  "preferNameDirectory": true
+}

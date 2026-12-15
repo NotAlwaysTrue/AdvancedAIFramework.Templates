@@ -1,0 +1,6 @@
+<Project>
+  <!-- A mod generated at the repository root must not compile the samples. -->
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Templates/**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>

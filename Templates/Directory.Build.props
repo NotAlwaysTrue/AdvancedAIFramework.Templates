@@ -1,0 +1,7 @@
+<Project>
+  <!-- The template repository lives in LocalMods beside the installed dependencies. -->
+  <PropertyGroup>
+    <AafDir Condition="'$(AafDir)' == ''">$(MSBuildThisFileDirectory)../../AdvancedAIFramework</AafDir>
+    <PfrDir Condition="'$(PfrDir)' == ''">$(MSBuildThisFileDirectory)../../PathFindingRework</PfrDir>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <PackageType>Template</PackageType>
+    <PackageId>AdvancedAIFramework.Templates</PackageId>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Authors>AdvancedAIFramework</Authors>
+    <Description>Barotrauma character agent and PathFindingRework adapter templates for AdvancedAIFramework.</Description>
+    <NoBuild>true</NoBuild>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <NoDefaultExcludes>true</NoDefaultExcludes>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="/" />
+    <Content Include="AAF*/*.cs;AAF*/*.csproj;AAF*/*.xml;AAF*/BUILD.md;AAF*/.template.config/template.json"
+             Pack="true" PackagePath="content/%(Identity)" />
+  </ItemGroup>
+</Project>
