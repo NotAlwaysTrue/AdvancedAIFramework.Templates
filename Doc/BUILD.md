@@ -1,6 +1,6 @@
 # AAFExample
 
-Use .NET 8 or newer and a NuGet source containing `AdvancedAIFramework.ReferenceAssemblies` version `1.1.1`. Build the matching local reference package first. Run these PowerShell commands from the mod root with a sibling `AdvancedAIFramework` checkout.
+Use .NET 8 or newer and a NuGet source containing `AdvancedAIFramework.ReferenceAssemblies` version `1.1.2`. Build the matching local reference package first. Run these PowerShell commands from the mod root with a sibling `AdvancedAIFramework` checkout.
 
 ```powershell
 $feed = Join-Path (Resolve-Path ../AdvancedAIFramework) 'bin/Packages'
@@ -34,14 +34,20 @@ aafexample_release <bindingId or groupId>
 For a first run, choose two human bots in a stationary submarine. Replace the sample IDs with the entity IDs from this round.
 
 1. Run `aafexample_team 200 101 102` to assign one station 200 display units to the right of bot 101's starting position.
-2. Use the group ID printed by the command. For group 3, run `aafexample_team status 3`. Check the station, lease, query status and `arrived` for the assigned member. If both bots wait, inspect `aaf_info 3` and check the WayPoint connections.
+2. Use the group ID printed by the command. For group 3, run `aafexample_team status 3`. Check the station, lease, query status and `arrived` for the assigned member. If both bots wait, inspect `aaf_info 3` and check the active navigation service below.
 3. Run `aafexample_release 3` to hand control back to the game.
 
 Walking uses an integer horizontal offset. Positive values move right. The path command uses supplied points in order without live pathfinding. For a route with interactions, register the original items via `CharacterAgent.TrackItem`, call `SetRoute` with complete route nodes and emit `Motion.FollowRoute` with a `NavigationGoal`.
 
-Team commands use AAF’s built-in WayPoint navigation when running with AAF alone. For optional integration, enable PathFinding Overhaul 1.1.7 above AAF. The main AAF assembly activates the integration automatically when available. The commands and policy stay the same. A missing or disconnected WayPoint network can leave a station unassigned. Choose human bots aboard a stationary submarine. A distance creates a fixed point relative to the first bot's initial position. An item task keeps its original item and position. Removing or replacing it, or moving it more than one display unit, ends the task. Binding failure releases the whole team. Release by binding ID to remove just one member.
+## Check the navigation service
+
+With AAF alone, team commands use the game's WayPoint graph. Check for missing or disconnected WayPoints if a station stays unassigned. To use mesh routes, enable PathFinding Overhaul 1.1.9 above AAF and look for `[AAF.Compat.PFO] round=` at round start on the server or single-player host. Keep the same commands, team policy and AAF package reference.
+
+PFO can project a station onto a nearby surface. Check `arrived` for physical arrival even when the query succeeds. At a submarine exterior, the projected node can belong to the vessel while the swimmer is outside. AAF handles those owner IDs. PFO's crew obstacle clearing setting does not make AAF cut through obstructions. For `NoProjection` or `Unreachable`, check clearance and access to the station. A later decision can use a newly opened route.
 
 ## Team behavior
+
+A distance creates a fixed point relative to the first bot's initial position. An item task keeps its original item and position. Removing or replacing it, or moving it more than one display unit, ends the task. Binding failure releases the whole team. Release by binding ID to remove just one member.
 
 - `MasterAgent.cs` owns station leases. The console creates a separate reservation book for each group. Share one `TeamReservations` across teams competing for the same IDs. Call `master.Track(binding.Id, () => agent.Progress)` after each successful bind. A terminal failure releases the exact lease and excludes the member from that station for five simulation seconds. Healthy leases can survive that reassignment until the original plan expires.
 - `TeamNavigation.cs` submits a cost batch through AAF. Results can arrive from a later simulation frame. Changing services or rounds invalidates pending results before a plan can be published. A transient query failure on a reserved station skips that decision without extending the deadline. Unknown costs cannot create a new lease. `RequirePathData` also skips the decision for missing results on unreserved stations. `QueryPath = false` uses distance to rank candidates and still requests navigation for the winner.

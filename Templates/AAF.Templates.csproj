@@ -3,7 +3,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <PackageType>Template</PackageType>
     <PackageId>AdvancedAIFramework.Templates</PackageId>
-    <PackageVersion>1.1.1</PackageVersion>
+    <PackageVersion>1.1.2</PackageVersion>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Authors>AdvancedAIFramework</Authors>
     <Description>A Barotrauma plugin for character control, team tasks and navigation with AdvancedAIFramework.</Description>

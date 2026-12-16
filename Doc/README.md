@@ -2,7 +2,7 @@
 
 This Barotrauma 1.15.38.1 plugin demonstrates single-bot movement and centralized station assignment. [AdvancedAIFramework](https://github.com/NotAlwaysTrue/AdvancedAIFramework) (AAF) owns character input and route execution. The template owns policy, station reservations and console commands. The template has no direct dependency on PathFinding Overhaul (PFO).
 
-## Build the template with AAF 1.1.1
+## Build the template with AAF 1.1.2
 
 Run these commands from the template repository root with .NET 8 or newer. Place this repository beside the corresponding AAF checkout. Build the matching compiler references and supply the local package source to the template. Use a fresh package directory when rebuilding the same version to avoid reusing an older copy.
 
@@ -17,11 +17,11 @@ foreach ($os in 'Windows','Linux','Mac') {
 }
 ```
 
-The template package and its AAF dependency use version `1.1.1`. Generated mods manage their own assembly versions. The reference package has no PFO dependency. Install the AAF runtime separately to play.
+The template package and its AAF dependency use version `1.1.2`. Generated mods manage their own assembly versions. The reference package has no PFO dependency. Install the AAF runtime separately to play.
 
 Each target produces a plugin in `bin/<platform>/<target>`. To use the repository directly, change `ModName` in `CsProjectSource/BuildData.props` to a unique C# identifier. The build updates the manifests and assembly names. The binding owner and lowercase console prefix follow the same name.
 
-Enable AAF above your mod. AAF uses the game’s WayPoint network for live navigation by default. AAF includes compatibility support for PathFinding Overhaul 1.1.7. Enable PFO above AAF to use it automatically. Compatibility code is part of the main AAF assembly. AAF selects the service and the same team policy uses it for route costs and movement. See [BUILD.md](BUILD.md) for commands, reservation rules and deployment.
+Enable AAF above your mod. AAF uses the game’s WayPoint network for live navigation by default. AAF includes compatibility support for PathFinding Overhaul 1.1.9. Enable PFO above AAF to use it automatically. Compatibility code is part of the main AAF assembly. AAF selects the service and the same team policy uses it for route costs and movement. See [BUILD.md](BUILD.md) for commands, reservation rules and deployment.
 
 ## Generate a project
 
@@ -29,7 +29,7 @@ Keep `$feed` from the previous step. The template installs the command guide as 
 
 ```powershell
 dotnet pack Templates/AAF.Templates.csproj -c Release -o bin/Packages
-dotnet new install ./bin/Packages/AdvancedAIFramework.Templates.1.1.1.nupkg
+dotnet new install ./bin/Packages/AdvancedAIFramework.Templates.1.1.2.nupkg
 dotnet new aaf -n MyCrew -o ../MyCrew
 dotnet build ../MyCrew/CsProjectSource/ClientProject/WindowsClient.csproj -c Release "-p:RestoreAdditionalProjectSources=$feed"
 dotnet build ../MyCrew/CsProjectSource/ServerProject/WindowsServer.csproj -c Release "-p:RestoreAdditionalProjectSources=$feed"
