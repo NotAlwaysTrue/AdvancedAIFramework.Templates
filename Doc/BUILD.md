@@ -1,6 +1,6 @@
 # AAFExample
 
-Use .NET 8 or newer and a NuGet source containing `AdvancedAIFramework.ReferenceAssemblies` version `1.1.4`. Build the matching local reference package first. Run these PowerShell commands from the mod root with a sibling `AdvancedAIFramework` checkout.
+Use .NET 8 or newer and a NuGet source containing `AdvancedAIFramework.ReferenceAssemblies` version `1.1.5`. Build the matching local reference package first. Run these PowerShell commands from the mod root with a sibling `AdvancedAIFramework` checkout.
 
 ```powershell
 $feed = Join-Path (Resolve-Path ../AdvancedAIFramework) 'bin/Packages'

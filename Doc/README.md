@@ -2,7 +2,7 @@
 
 This Barotrauma 1.15.38.1 plugin demonstrates single-bot movement and centralized station assignment. [AdvancedAIFramework](https://github.com/NotAlwaysTrue/AdvancedAIFramework) (AAF) owns character input and route execution. The template owns policy, station reservations and console commands. The template has no direct dependency on PathFinding Overhaul (PFO).
 
-## Build the template with AAF 1.1.4
+## Build the template with AAF 1.1.5
 
 Run these commands from the template repository root with .NET 8 or newer. Place this repository beside the corresponding AAF checkout. Build the matching compiler references and supply the local package source to the template. Use a fresh package directory when rebuilding the same version to avoid reusing an older copy.
 
@@ -17,7 +17,7 @@ foreach ($os in 'Windows','Linux','Mac') {
 }
 ```
 
-The template package stays at `1.1.2` and references `AdvancedAIFramework.ReferenceAssemblies` version `1.1.4`. Generated mods manage their own assembly versions. The reference package has no PFO dependency. Install the AAF runtime separately to play.
+The template package stays at `1.1.2` and references `AdvancedAIFramework.ReferenceAssemblies` version `1.1.5`. Generated mods manage their own assembly versions. The reference package has no PFO dependency. Install the AAF runtime separately to play.
 
 Each target produces a plugin in `bin/<platform>/<target>`. To use the repository directly, change `ModName` in `CsProjectSource/BuildData.props` to a unique C# identifier. The build updates the manifests and assembly names. The binding owner and lowercase console prefix follow the same name.
 
