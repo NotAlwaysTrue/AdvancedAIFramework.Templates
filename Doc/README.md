@@ -23,7 +23,7 @@ foreach ($os in 'Windows','Linux','Mac') {
 }
 ```
 
-The template package is `2.0.0-preview` and references `AdvancedAIFramework.ReferenceAssemblies` version `2.0.0-preview`. Generated mods manage their own assembly versions. The reference package has no PFO dependency. Install the AAF runtime separately to play.
+The template package is `2.0.0` and references `AdvancedAIFramework.ReferenceAssemblies` version `2.0.0`. Generated mods manage their own assembly versions. The reference package has no PFO dependency. Install the AAF runtime separately to play.
 
 Each target produces a plugin in `bin/<platform>/<target>`. To use the repository directly, change `ModName` in `CsProjectSource/BuildData.props` to a unique C# identifier. The build updates the manifests and assembly names. The binding owner and lowercase console prefix follow the same name.
 
@@ -35,7 +35,7 @@ Keep `$feed` from the previous step. The template installs the command guide as 
 
 ```powershell
 dotnet pack Templates/AAF.Templates.csproj -c Release -o bin/Packages
-dotnet new install ./bin/Packages/AdvancedAIFramework.Templates.2.0.0-preview.nupkg
+dotnet new install ./bin/Packages/AdvancedAIFramework.Templates.2.0.0.nupkg
 dotnet new aaf -n MyCrew -o ../MyCrew
 dotnet build ../MyCrew/CsProjectSource/ClientProject/WindowsClient.csproj -c Release "-p:RestoreAdditionalProjectSources=$feed"
 dotnet build ../MyCrew/CsProjectSource/ServerProject/WindowsServer.csproj -c Release "-p:RestoreAdditionalProjectSources=$feed"
