@@ -19,7 +19,8 @@
   },
   "sources": [
     {
-      "include": [ "CsProjectSource/**/*", ".editorconfig", ".gitignore", "filelist.xml", "PluginInfo.xml", "Doc/BUILD.md" ],
+      "rename": { "LICENSE": "TEMPLATE-LICENSE.txt" },
+      "include": [ "LICENSE", "CsProjectSource/**/*", ".editorconfig", ".gitignore", "filelist.xml", "PluginInfo.xml", "Doc/BUILD.md" ],
       "exclude": [ "**/bin/**", "**/obj/**", "**/.vs/**", "**/.vscode/**", "**/.idea/**", "**/*.user", "**/UserBuildData.props" ]
     }
   ]

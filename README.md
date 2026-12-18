@@ -7,3 +7,7 @@ Generate a .NET 8 Barotrauma mod that sends movement and team assignments to [Ad
 - [Build a separate WayPoint interpreter](https://github.com/NotAlwaysTrue/AdvancedAIFramework.Templates/blob/main/Examples/Interpreter/Doc/README.md)
 
 Use the matching `2.0.0` compiler references and install the AAF runtime above your mod. Generated projects include their own `Doc/BUILD.md` with the chosen command prefix.
+
+## License
+
+Original code and documentation are available under the [MIT License](https://github.com/NotAlwaysTrue/AdvancedAIFramework.Templates/blob/main/LICENSE). Third-party code and game assets remain subject to their own terms. Generated projects include TEMPLATE-LICENSE.txt. Keep this notice when distributing copies or substantial portions of the template.

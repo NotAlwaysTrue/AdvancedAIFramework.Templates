@@ -5,6 +5,7 @@
     <PackageId>AdvancedAIFramework.Templates</PackageId>
     <PackageVersion>2.0.0</PackageVersion>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Authors>AdvancedAIFramework</Authors>
     <Description>A Barotrauma plugin for character control, team tasks and navigation with AdvancedAIFramework.</Description>
     <NoBuild>true</NoBuild>
@@ -14,6 +15,8 @@
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="../LICENSE" Pack="true" PackagePath="/" />
+    <Content Include="../LICENSE" Pack="true" PackagePath="content/" />
     <None Include="../README.md" Pack="true" PackagePath="/" />
     <Content Include="../Doc/BUILD.md" Pack="true" PackagePath="content/Doc/" />
     <Content Include="../Examples/Interpreter/Doc/README.md" Pack="true" PackagePath="Examples/Interpreter/Doc/" />
