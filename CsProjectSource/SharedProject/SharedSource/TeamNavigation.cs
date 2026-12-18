@@ -29,7 +29,8 @@ public sealed class TeamNavigation : IGroupObservationEnricher<TeamObservation, 
                     break;
                 }
                 keys.Add((member.Key, station));
-                requests.Add(new(member.Observation.Profile, member.Observation.Position, station.Task.Position));
+                requests.Add(new(member.Observation.Profile, member.Observation.Position, station.Task.Position)
+                { AllowedDestruction = station.Task.AllowedDestruction & member.Observation.Tools });
             }
         }
         if (requests.Count == 0) return new(ObservationStatus.Ready, snapshot.Global);
@@ -39,7 +40,19 @@ public sealed class TeamNavigation : IGroupObservationEnricher<TeamObservation, 
             return new(ObservationStatus.Skip, snapshot.Global) { Reason = nameof(NavigationStatus.MissingService) };
         long round = service.RoundId, frame = service.Frame;
         QueryCount += requests.Count;
-        var results = await service.CostsAsync(requests, token).ConfigureAwait(false);
+        NavigationEstimate[]? estimates = null;
+        NavigationCost[] results;
+        if (service is IRouteEstimationService estimator && service.Capabilities.HasFlag(NavigationCapabilities.Estimation))
+        {
+            estimates = await estimator.EstimateRoutesAsync(requests, new(), token).ConfigureAwait(false);
+            results = Array.ConvertAll(estimates, e => new NavigationCost(e.Status, e.RoundId, frame,
+                e.SnapshotFrame, e.Reachability == Reachability.Complete ? e.EstimatedTime : float.PositiveInfinity));
+        }
+        else
+        {
+            results = await service.CostsAsync(requests.ConvertAll(r => r with { AllowedDestruction = 0 }), token)
+                .ConfigureAwait(false);
+        }
         token.ThrowIfCancellationRequested();
         if (results.Length != keys.Count)
             return new(ObservationStatus.Failed, snapshot.Global) { Reason = "Cost batch size mismatch" };
@@ -59,7 +72,8 @@ public sealed class TeamNavigation : IGroupObservationEnricher<TeamObservation, 
                 if (frame <= 0 || result.RoundId != round || result.SubmitFrame != frame ||
                     result.SnapshotFrame < frame || result.SnapshotFrame > service.Frame)
                     return new(ObservationStatus.Cancelled, snapshot.Global) { Reason = "Cost snapshot mismatch" };
-                if (status == NavigationStatus.Success && (!float.IsFinite(result.Cost) || result.Cost < 0))
+                if (status == NavigationStatus.Success && estimates?[i].Reachability != Reachability.WorkPoint &&
+                    (!float.IsFinite(result.Cost) || result.Cost < 0))
                     status = NavigationStatus.InternalError;
             }
 
@@ -69,7 +83,7 @@ public sealed class TeamNavigation : IGroupObservationEnricher<TeamObservation, 
                 return new(ObservationStatus.Skip, snapshot.Global)
                     { Reason = $"Cost #{member.BindingId} {station.Task.Id} {status}" };
 
-            costs.Add((member, station.Task.Id), new(i, result with { Status = status }));
+            costs.Add((member, station.Task.Id), new(i, result with { Status = status }, estimates?[i]));
         }
         return new(ObservationStatus.Ready, snapshot.Global with
         {

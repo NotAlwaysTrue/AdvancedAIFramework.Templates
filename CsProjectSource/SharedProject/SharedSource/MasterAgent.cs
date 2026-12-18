@@ -43,7 +43,7 @@ public sealed class TeamReservations
     }
 }
 
-public sealed class MasterAgent : IGroupAgent<TeamObservation, Snapshot, Intent>
+public sealed class MasterAgent : IGroupAgent<TeamObservation, Snapshot, Intent>, ILocalGroupRecovery
 {
     private readonly ImmutableArray<TeamTask> tasks;
     private readonly Dictionary<string, StationLease> held = new(StringComparer.Ordinal);
@@ -119,7 +119,7 @@ public sealed class MasterAgent : IGroupAgent<TeamObservation, Snapshot, Intent>
             }
             if (!stations.TryGetValue(id, out var station) || station.ReservedBy != Reservations.Owner(id) ||
                 station.ReservationVersion != Reservations.LeaseVersion(id) ||
-                action.Action != station.Task.Navigate(version, station.ReservationVersion) ||
+                action.Action != station.Task.Navigate(member.Observation, station.ReservationVersion) ||
                 snapshot.Global.Cost(station, member) is not float cost || !float.IsFinite(cost)) return false;
         }
         return true;
@@ -168,6 +168,17 @@ public sealed class MasterAgent : IGroupAgent<TeamObservation, Snapshot, Intent>
         foreach (var lease in held.Values) Release(lease);
         held.Clear();
         Plan = null;
+    }
+
+    public void OnActionsRevoked(long decisionId,ImmutableArray<GroupMemberKey> affected,GroupInvalidation reason)
+    {
+        if (Plan is not { } plan || plan.Frame.GroupDecisionId != decisionId) return;
+        foreach (var lease in held.Values.Where(v => affected.Contains(v.Owner)).ToArray())
+        {
+            Release(lease);
+            held.Remove(lease.StationId);
+        }
+        Plan = plan with { Actions = [..plan.Actions.Where(a => !affected.Contains(a.Key))] };
     }
 
     public void OnPlanInvalidated(long decisionId, GroupInvalidation reason)

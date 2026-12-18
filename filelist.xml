@@ -1,4 +1,4 @@
-<ContentPackage name="AAFExample">
+<ContentPackage name="AAFExample" modversion="2.0.0">
   <Dependency identifier="aaf" names="AdvancedAIFramework" order="Above" />
   <PluginInfo file="%ModDir%/PluginInfo.xml" />
 </ContentPackage>

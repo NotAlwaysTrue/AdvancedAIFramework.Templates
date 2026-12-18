@@ -179,7 +179,8 @@ public sealed class Plugin : IBarotraumaPlugin
         var master = new MasterAgent([station], targetValid: () => item == null ||
             !item.Removed && ReferenceEquals(Entity.FindEntityByID(item.ID), item) &&
             Vector2.DistanceSquared(item.WorldPosition, station.Position) <= 1);
-        if (!AgentRuntime.TryCreateGroup(Owner, master, new TeamPolicy(), new(), out var group, out var error,
+        if (!AgentRuntime.TryCreateGroup(Owner, master, new TeamPolicy(),
+                new() { MissingMemberPolicy = MissingMemberPolicy.Independent }, out var group, out var error,
                 master.Navigation))
         {
             console.AddWarning(error.ToString());
