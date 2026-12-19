@@ -18,6 +18,10 @@ public sealed class Plugin : IBarotraumaPlugin
     private static readonly string TeamCommand = Owner.ToLowerInvariant() + "_team";
     private static readonly string ReleaseCommand = Owner.ToLowerInvariant() + "_release";
     private readonly ConditionalWeakTable<IAgentGroupHandle, MasterAgent> teams = new();
+    private static readonly string ControlCommand = Owner.ToLowerInvariant() + "_control";
+    private static readonly string ControlStatus = Owner.ToLowerInvariant() + "_control_status";
+    private sealed record Binding(CharacterAgent Agent, ControlPolicy? Policy, MasterAgent? Master);
+    private readonly ConditionalWeakTable<IAgentHandle, Binding> bindings = new();
     private IDebugConsole console = null!;
 
     public void Init()
@@ -49,7 +53,62 @@ public sealed class Plugin : IBarotraumaPlugin
             , onCommandExecutedByClient: (_, _, _) => { }
 #endif
         );
+        console.RegisterCommand(ControlCommand, $"{ControlCommand} <binding> off|vanilla|engage|once|return|arrive|retake [target]",
+            CommandFlags.DoNotRelayToServer, args => Control(args, false)
+#if SERVER
+            , onCommandExecutedByClient: (_, _, _) => { }
+#endif
+        );
+        console.RegisterCommand(ControlStatus, $"{ControlStatus} <binding>",
+            CommandFlags.DoNotRelayToServer, args => Control(args, true)
+#if SERVER
+            , onCommandExecutedByClient: (_, _, _) => { }
+#endif
+        );
         //+:cnd:noEmit
+    }
+
+    private void Control(string[] args, bool status)
+    {
+        if (!AgentRuntime.IsRunning || !long.TryParse(args.FirstOrDefault(), out long id) ||
+            AgentRuntime.Find(id) is not { } handle || !bindings.TryGetValue(handle, out var entry))
+        {
+            console.AddWarning("Expected a live binding from this plugin.");
+            return;
+        }
+        if (status)
+        {
+            var s = entry.Agent.Observe();
+            var p = s.Movement.Progress;
+            console.NewMessage($"#{id} owner={s.Owner} returned={s.Returned} epoch={s.Epoch} " +
+                $"plan={handle.Context.ActivePlanId} station={p.Station} lease={p.ReservationVersion} " +
+                $"generation={p.Generation} state={p.State} control={s.LastControl.Reason} " +
+                $"combat={s.Combat} native={s.Movement.Combat} last={s.LastTerminal}");
+            return;
+        }
+        if (args is [_, var mode])
+        {
+            if (entry.Master is { } master && mode is "arrive" or "retake" or "off")
+            {
+                master.SetOrder(id, mode == "arrive" ? ControlOrder.Return :
+                    mode == "retake" ? ControlOrder.Retake : ControlOrder.Keep);
+                return;
+            }
+            if (entry.Policy != null && mode is "vanilla" or "return" or "arrive" or "retake" or "off")
+            {
+                entry.Policy.Current = new(mode);
+                return;
+            }
+        }
+        if (entry.Policy != null && args is [_, "engage" or "once", var target] &&
+            ushort.TryParse(target, out ushort targetId) &&
+            Entity.FindEntityByID(targetId) is Character { Removed: false, IsDead: false } enemy)
+        {
+            try { entry.Policy.Current = new(args[1], entry.Agent.TrackCharacter(enemy)); }
+            catch (ArgumentException error) { console.AddWarning(error.Message); }
+            return;
+        }
+        console.AddWarning("Use off, vanilla, return, arrive, retake, once <target> or engage <target>. Teams support arrive, retake and off.");
     }
 
     private void Walk(string[] args)
@@ -61,7 +120,7 @@ public sealed class Plugin : IBarotraumaPlugin
             return;
         }
 
-        var actor = new CharacterAgent(bot);
+        var actor = new CharacterAgent(bot) { EnablePolicyCombat = true, EnableVanillaCombat = true };
         actor.SetGoal(bot.WorldPosition + new Vector2(distance, 0));
         Bind(bot, actor, new WalkPolicy());
     }
@@ -88,15 +147,17 @@ public sealed class Plugin : IBarotraumaPlugin
             }
             points[i] = new Vector2(x, y);
         }
-        var actor = new CharacterAgent(bot);
+        var actor = new CharacterAgent(bot) { EnablePolicyCombat = true, EnableVanillaCombat = true };
         actor.SetPath(points);
         Bind(bot, actor, new PathPolicy());
     }
 
-    private void Bind(AICharacter bot, CharacterAgent actor, IPolicy<Snapshot, Intent> policy)
+    private void Bind(AICharacter bot, CharacterAgent actor, IPolicy<ControlSnapshot, ControlIntent> policy)
     {
-        if (AgentRuntime.TryBind(Owner, bot, actor, policy, new(), out var handle, out var error))
+        var control = new ControlPolicy(policy);
+        if (AgentRuntime.TryBind(Owner, bot, actor, control, new() { ActionLifetime = TimeSpan.FromSeconds(.6) }, out var handle, out var error))
         {
+            bindings.Add(handle!, new(actor, control, null));
             console.NewMessage($"Binding #{handle!.Id}. Use {ReleaseCommand} {handle.Id} to hand back control.");
         }
         else
@@ -192,6 +253,7 @@ public sealed class Plugin : IBarotraumaPlugin
             if (item != null) agent.TrackItem(item);
             if (group.TryBind(bot, agent, out var member, out error))
             {
+                bindings.Add(member, new(agent, null, master));
                 master.Track(member.Id, () => agent.Progress);
                 continue;
             }
@@ -219,6 +281,9 @@ public sealed class Plugin : IBarotraumaPlugin
         console.DeregisterCommand(PathCommand);
         console.DeregisterCommand(TeamCommand);
         console.DeregisterCommand(ReleaseCommand);
+        console.DeregisterCommand(ControlCommand);
+        console.DeregisterCommand(ControlStatus);
+        bindings.Clear();
         teams.Clear();
     }
 }

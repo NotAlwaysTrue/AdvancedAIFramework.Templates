@@ -43,13 +43,15 @@ public sealed class TeamReservations
     }
 }
 
-public sealed class MasterAgent : IGroupAgent<TeamObservation, Snapshot, Intent>, ILocalGroupRecovery
+public sealed class MasterAgent : IGroupAgent<TeamObservation, ControlSnapshot, ControlIntent>, ILocalGroupRecovery
 {
     private readonly ImmutableArray<TeamTask> tasks;
     private readonly Dictionary<string, StationLease> held = new(StringComparer.Ordinal);
     private readonly Dictionary<long, Func<NavigationProgress>> progress = new();
     private readonly Dictionary<(long Binding, string Station), double> cooldowns = new();
     private readonly Func<bool>? targetValid;
+    private ImmutableDictionary<long, ControlOrder> orders = ImmutableDictionary<long, ControlOrder>.Empty;
+    public void SetOrder(long bindingId, ControlOrder order) => orders = orders.SetItem(bindingId, order);
     private GroupContext context = null!;
     private double retainedUntil;
     private long retainedRoster;
@@ -66,7 +68,7 @@ public sealed class MasterAgent : IGroupAgent<TeamObservation, Snapshot, Intent>
             return targetValid?.Invoke() ?? true;
         }
     }
-    public GroupPlan<Intent>? Plan { get; private set; }
+    public GroupPlan<ControlIntent>? Plan { get; private set; }
 
     public MasterAgent(IEnumerable<TeamTask> tasks, TeamReservations? reservations = null,
         Func<bool>? targetValid = null)
@@ -96,12 +98,12 @@ public sealed class MasterAgent : IGroupAgent<TeamObservation, Snapshot, Intent>
 
         return new([.. tasks.Select(task => new Station(task, Reservations.Owner(task.Id),
             Reservations.LeaseVersion(task.Id), cooldowns.Keys.Where(k => k.Station == task.Id)
-                .Select(k => k.Binding).ToImmutableHashSet()))]);
+                .Select(k => k.Binding).ToImmutableHashSet()))]) { Orders = orders };
     }
 
-    public bool ValidatePlan(GroupSnapshot<TeamObservation, Snapshot> snapshot, GroupPlan<Intent> plan)
+    public bool ValidatePlan(GroupSnapshot<TeamObservation, ControlSnapshot> snapshot, GroupPlan<ControlIntent> plan)
     {
-        if (targetValid?.Invoke() == false || snapshot.Frame.ResourceVersion != ResourceVersion) return false;
+        if (snapshot.Global.Orders != orders || targetValid?.Invoke() == false || snapshot.Frame.ResourceVersion != ResourceVersion) return false;
         // Costs can become stale between collection and publication, even within one round.
         if (snapshot.Global.ServiceVersion is long versionAtQuery &&
             (versionAtQuery != NavigationServices.Version ||
@@ -111,37 +113,61 @@ public sealed class MasterAgent : IGroupAgent<TeamObservation, Snapshot, Intent>
         foreach (var action in plan.Actions)
         {
             if (!members.TryGetValue(action.Key, out var member)) return false;
-            int version = member.Observation.Version;
+            var s = member.Observation;
+            var order = snapshot.Global.Order(member);
+            var progress = s.Movement.Progress;
+            var expected = new ControlIntent(new(s.Movement.Version, Motion.Stop, default), s.Epoch, order)
+            {
+                ReturnCondition = order == ControlOrder.Return ? new(progress.Generation, progress.GoalVersion) : null
+            };
             if (action.ExclusiveResource is not { } id)
             {
-                if (action.Action != new Intent(version, Motion.Stop, default)) return false;
+                if (action.Action != expected) return false;
                 continue;
             }
             if (!stations.TryGetValue(id, out var station) || station.ReservedBy != Reservations.Owner(id) ||
                 station.ReservationVersion != Reservations.LeaseVersion(id) ||
-                action.Action != station.Task.Navigate(member.Observation, station.ReservationVersion) ||
+                action.Action != (expected with { Movement = station.Task.Navigate(s.Movement, station.ReservationVersion) }) ||
                 snapshot.Global.Cost(station, member) is not float cost || !float.IsFinite(cost)) return false;
         }
         return true;
     }
 
-    public void OnPlanCommitted(GroupPlan<Intent> plan)
+    public void OnPlanCommitted(GroupPlan<ControlIntent> plan)
     {
-        retainedUntil = 0;
         var retained = new HashSet<string>(StringComparer.Ordinal);
         foreach (var action in plan.Actions)
         {
             if (action.ExclusiveResource is not { } id) continue;
-            retained.Add(id);
-            if (!held.TryGetValue(id, out var lease))
-            {
-                if (!Reservations.TryReserve(id, action.Key, out lease))
-                    throw new InvalidOperationException($"Station {id} already occupied.");
-                held.Add(id, lease);
-            }
-            if (lease.Owner != action.Key || lease.Version != action.Action.ReservationVersion)
+            var expected = new StationLease(id, action.Key, action.Action.Movement.ReservationVersion);
+            if (!retained.Add(id) || Reservations.LeaseVersion(id) != expected.Version ||
+                (held.TryGetValue(id, out var current)
+                    ? current != expected || Reservations.Owner(id) != action.Key
+                    : Reservations.Owner(id) != null))
                 throw new InvalidOperationException($"Unexpected lease for {id}.");
         }
+        var added = new List<StationLease>();
+        try
+        {
+            foreach (var action in plan.Actions)
+            {
+                if (action.ExclusiveResource is not { } id || held.ContainsKey(id)) continue;
+                if (!Reservations.TryReserve(id, action.Key, out var lease))
+                    throw new InvalidOperationException($"Station {id} already occupied.");
+                added.Add(lease);
+                held.Add(id, lease);
+            }
+        }
+        catch
+        {
+            foreach (var lease in added)
+            {
+                Reservations.Release(lease);
+                held.Remove(lease.StationId);
+            }
+            throw;
+        }
+        retainedUntil = 0;
         foreach (var pair in held)
         {
             if (retained.Contains(pair.Key)) continue;

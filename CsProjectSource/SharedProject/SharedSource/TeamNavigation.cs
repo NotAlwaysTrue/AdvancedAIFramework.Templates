@@ -5,12 +5,12 @@ using System.Collections.Immutable;
 namespace AAFExample;
 
 /// <summary>Submit a value-only cost batch at capture time. AAF owns the service and its session.</summary>
-public sealed class TeamNavigation : IGroupObservationEnricher<TeamObservation, Snapshot>
+public sealed class TeamNavigation : IGroupObservationEnricher<TeamObservation, ControlSnapshot>
 {
     public long QueryCount { get; private set; }
 
     public async ValueTask<ObservationResult<TeamObservation>> EnrichAsync(
-        GroupSnapshot<TeamObservation, Snapshot> snapshot, int queryBudget, CancellationToken token)
+        GroupSnapshot<TeamObservation, ControlSnapshot> snapshot, int queryBudget, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var requests = new List<NavigationRequest>();
@@ -29,8 +29,8 @@ public sealed class TeamNavigation : IGroupObservationEnricher<TeamObservation, 
                     break;
                 }
                 keys.Add((member.Key, station));
-                requests.Add(new(member.Observation.Profile, member.Observation.Position, station.Task.Position)
-                { AllowedDestruction = station.Task.AllowedDestruction & member.Observation.Tools });
+                requests.Add(new(member.Observation.Movement.Profile, member.Observation.Movement.Position, station.Task.Position)
+                { AllowedDestruction = station.Task.AllowedDestruction & member.Observation.Movement.Tools });
             }
         }
         if (requests.Count == 0) return new(ObservationStatus.Ready, snapshot.Global);

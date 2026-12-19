@@ -1,14 +1,16 @@
 # AdvancedAIFramework template
 
-This Barotrauma 1.15.38.1 plugin demonstrates single-bot movement and centralized station assignment. [AdvancedAIFramework](https://github.com/NotAlwaysTrue/AdvancedAIFramework) (AAF) owns character input and route execution. The template owns policy, station reservations and console commands. The template has no direct dependency on PathFinding Overhaul (PFO).
+This Barotrauma 1.15.40.0 plugin demonstrates single-bot movement and centralized station assignment. [AdvancedAIFramework](https://github.com/NotAlwaysTrue/AdvancedAIFramework) (AAF) owns character input and route execution. The template owns policy, station reservations and console commands. The template has no direct dependency on PathFinding Overhaul (PFO).
+
+The generated policies use `ControlSnapshot` and `ControlIntent`. [Control commands](BUILD.md#keep-a-binding-while-changing-control) choose the source, return an arrived member or explicitly retake control.
 
 ## Policy behavior
 
-The sample enables independent member recovery and releases affected station reservations through MasterAgent. TeamNavigation uses route estimates when available and otherwise requests ordinary complete costs. TeamPolicy prefers a complete route. A work point requires both TeamTask.AllowedDestruction and Snapshot.Tools. Both default to none. Connect CharacterAgent.AvailableTools to a live tool check and supply a clearance handler before enabling destructive work. Read the agent receipt history with a per-consumer cursor and use an ITaskProgressReader to confirm business completion. Ordinary sightings require ObservePerception. Privileged observation remains disabled.
+The sample enables independent member recovery and releases affected station reservations through MasterAgent. TeamNavigation uses route estimates when available and otherwise requests ordinary complete costs. TeamPolicy prefers a complete route. A work point requires both TeamTask.AllowedDestruction and ControlSnapshot.Movement.Tools. Both default to none. Connect CharacterAgent.AvailableTools to a live tool check and supply a clearance handler before enabling destructive work. Read the agent receipt history with a per-consumer cursor and use an ITaskProgressReader to confirm business completion. Ordinary sightings require ObservePerception. Privileged observation remains disabled.
 
 Run the policy checks from the template checkout using dotnet run --project Verification -c Release with a sibling AAF checkout.
 
-## Build the template with AAF 2.0.0
+## Build the template with the CharacterAgent preview
 
 Run these commands from the template repository root with .NET 8 or newer. Place this repository beside the corresponding AAF checkout. Build the matching compiler references and supply the local package source to the template. Use a fresh package directory when rebuilding the same version to avoid reusing an older copy.
 
@@ -23,7 +25,7 @@ foreach ($os in 'Windows','Linux','Mac') {
 }
 ```
 
-The template package is `2.0.0` and references `AdvancedAIFramework.ReferenceAssemblies` version `2.0.0`. Generated mods manage their own assembly versions. The reference package has no PFO dependency. Install the AAF runtime separately to play.
+The template package is `2.0.1-e.8` and references `AdvancedAIFramework.ReferenceAssemblies` version `2.0.1-e.8`. Generated mods manage their own assembly versions. The reference package has no PFO dependency. Install the AAF runtime separately to play.
 
 Each target produces a plugin in `bin/<platform>/<target>`. To use the repository directly, change `ModName` in `CsProjectSource/BuildData.props` to a unique C# identifier. The build updates the manifests and assembly names. The binding owner and lowercase console prefix follow the same name.
 
@@ -35,7 +37,7 @@ Keep `$feed` from the previous step. The template installs the command guide as 
 
 ```powershell
 dotnet pack Templates/AAF.Templates.csproj -c Release -o bin/Packages
-dotnet new install ./bin/Packages/AdvancedAIFramework.Templates.2.0.0.nupkg
+dotnet new install ./bin/Packages/AdvancedAIFramework.Templates.2.0.1-e.8.nupkg
 dotnet new aaf -n MyCrew -o ../MyCrew
 dotnet build ../MyCrew/CsProjectSource/ClientProject/WindowsClient.csproj -c Release "-p:RestoreAdditionalProjectSources=$feed"
 dotnet build ../MyCrew/CsProjectSource/ServerProject/WindowsServer.csproj -c Release "-p:RestoreAdditionalProjectSources=$feed"

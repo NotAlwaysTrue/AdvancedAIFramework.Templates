@@ -1,6 +1,6 @@
 # AAFExample
 
-Use .NET 8 or newer and a NuGet source containing `AdvancedAIFramework.ReferenceAssemblies` version `2.0.0`. Build the matching local reference package first. Run these PowerShell commands from the mod root with a sibling `AdvancedAIFramework` checkout.
+Use .NET 8 or newer and a NuGet source containing `AdvancedAIFramework.ReferenceAssemblies` version `2.0.1-e.8`. Build the matching local reference package first. Run these PowerShell commands from the mod root with a sibling `AdvancedAIFramework` checkout.
 
 ```powershell
 $feed = Join-Path (Resolve-Path ../AdvancedAIFramework) 'bin/Packages'
@@ -28,6 +28,9 @@ aaf_list
 aaf_info <groupId>
 aaf_pause <groupId>
 aaf_resume <groupId>
+aafexample_control <bindingId> off|vanilla|return|arrive|retake
+aafexample_control <bindingId> engage|once <targetCharacterId>
+aafexample_control_status <bindingId>
 aafexample_release <bindingId or groupId>
 ```
 
@@ -38,6 +41,12 @@ For a first run, choose two human bots in a stationary submarine. Replace the sa
 3. Run `aafexample_release 3` to hand control back to the game.
 
 Walking uses an integer horizontal offset. Positive values move right. The path command uses supplied points in order without live pathfinding. For a route with interactions, register the original items via `CharacterAgent.TrackItem`, call `SetRoute` with complete route nodes and emit `Motion.FollowRoute` with a `NavigationGoal`.
+
+## Keep a binding while changing control
+
+Start a path or walk and use its printed binding ID. The initial policy is Off. Use `aafexample_control 3 vanilla` for native combat, `aafexample_control 3 engage 105` for a visible hostile in melee range, or `once` for a single attempt. Equip a melee weapon first. Use `off` to cancel combat. Use `return` for immediate handoff or `arrive` for handoff when a path reports arrival. A straight walk has no route arrival receipt. Use `retake` to start a fresh generation and `aafexample_control_status 3` to inspect the owner, epoch, plan, station, lease and combat feedback.
+
+Team bindings accept `arrive`, `off` and `retake`. The next plan frees an arrived member's station. A later plan can assign it to another eligible bot. Off cancels a pending handoff. A returned bot requires explicit Retake. The release command removes the binding entirely.
 
 ## Check the navigation service
 

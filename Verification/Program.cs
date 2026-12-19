@@ -11,7 +11,8 @@ async Task Check(bool tool, bool permission, bool complete, bool basic, long? ex
     var station = new Station(task, null, 7, ImmutableHashSet<long>.Empty);
     var actor = new Snapshot(1, default, default, false, false, null, null, 0, "")
         { Tools = tool ? NavigationDestruction.Door : 0 };
-    GroupMember<Snapshot> first = new(new(1,1),1,actor), second = new(new(2,1),1,actor with { Tools = 0 });
+    ControlSnapshot control = new(actor, 1, default, 0, default, [], default, default);
+    GroupMember<ControlSnapshot> first = new(new(1,1),1,control), second = new(new(2,1),1,control with { Movement = actor with { Tools = 0 } });
     var costs = new TeamObservation([station]);
     var work = new NavigationEstimate(Reachability.WorkPoint, 40, 2, 1, default, 40, true,
         NavigationDestruction.Door, NavigationStatus.Success);
@@ -23,7 +24,7 @@ async Task Check(bool tool, bool permission, bool complete, bool basic, long? ex
     var assigned = plan.Actions.Where(a => a.ExclusiveResource != null).ToArray();
     if (assigned.Length != (expected.HasValue ? 1 : 0) ||
         expected.HasValue && (assigned[0].Key.BindingId != expected ||
-            assigned[0].Action.Goal?.AllowedDestruction != (tool && permission && expected == 1 ? NavigationDestruction.Door : 0)))
+            assigned[0].Action.Movement.Goal?.AllowedDestruction != (tool && permission && expected == 1 ? NavigationDestruction.Door : 0)))
         throw new Exception($"Assignment mismatch tool={tool} permission={permission} complete={complete} basic={basic}");
     checks++;
 }
@@ -32,6 +33,54 @@ await Check(true, false, false, false, null);
 await Check(true, true, false, false, 1);
 await Check(true, true, true, false, 2);
 await Check(false, false, true, true, 1);
+void Assert(bool ok, string label)
+{
+    if (!ok) throw new Exception(label);
+    checks++;
+}
+var book = new TeamReservations();
+var master = new MasterAgent([new("S", default, QueryPath: false), new("T", default, QueryPath: false)],book);
+master.OnAttached(new(1,"test",1));
+var a = new GroupMemberKey(1,0);
+var b = new GroupMemberKey(2,0);
+var c = new GroupMemberKey(3,0);
+var movement = new Snapshot(1, default, default, false, false, null, null, 0, "");
+ControlSnapshot initial = new(movement,1,ControlOwner.Framework,0,default,[],default,default);
+GroupSnapshot<TeamObservation,ControlSnapshot> Capture(long plan, ControlSnapshot first) =>
+    new(new(1,1,plan,1,1,0,master.ResourceVersion,1), master.Observe(), [new(a,plan,first),new(b,plan,initial),new(c,plan,initial)]);
+var input = Capture(1,initial);
+var grant = await policy.DecideGroupAsync(input,default);
+Assert(master.ValidatePlan(input,grant),"grant");
+master.OnPlanCommitted(grant);
+Assert(book.Owner("S")==a && book.Owner("T")==b,"both owners");
+long retained = book.LeaseVersion("T");
+master.SetOrder(1,ControlOrder.Return);
+var arrived = initial with { Movement = movement with { Progress = new() { Arrived=true, Generation=1, GoalVersion=1, Station="S" } } };
+var handoff = Capture(2,arrived);
+var release = await policy.DecideGroupAsync(handoff,default);
+Assert(release.Actions[0].Action.Order==ControlOrder.Return && release.Actions[0].ExclusiveResource==null &&
+    release.Actions[2].ExclusiveResource==null && master.ValidatePlan(handoff, release),"return with no early steal");
+var fake = release.Actions[0] with { Action = release.Actions[0].Action with { Epoch=0 } };
+Assert(!master.ValidatePlan(handoff,release with { Actions=release.Actions.SetItem(0,fake) }),"stale command");
+master.OnPlanCommitted(release);
+Assert(book.Owner("S")==null && book.Owner("T")==b && book.LeaseVersion("T")==retained,"independent lease unchanged");
+var returned = arrived with { Returned=true, Owner=ControlOwner.Vanilla, Epoch=2 };
+var next = Capture(3,returned);
+var transfer = await policy.DecideGroupAsync(next,default);
+Assert(transfer.Actions[0].Action.Order==ControlOrder.Keep && transfer.Actions[2].ExclusiveResource=="S" &&
+    master.ValidatePlan(next,transfer),"returned member excluded");
+var wrong = transfer.Actions[1] with { Action = transfer.Actions[1].Action with
+    { Movement = transfer.Actions[1].Action.Movement with { ReservationVersion=-1 } } };
+try { master.OnPlanCommitted(transfer with { Actions=transfer.Actions.SetItem(1,wrong) }); throw new Exception("accepted forged lease"); }
+catch (InvalidOperationException) { Assert(book.Owner("S")==null && book.Owner("T")==b,"failed commit leaves no new lease"); }
+master.OnPlanCommitted(transfer);
+Assert(book.Owner("S")==c && !book.TryReserve("S",a,out _),"exclusive ownership");
+master.SetOrder(1,ControlOrder.Retake);
+var retake = Capture(4,returned);
+var resume = await policy.DecideGroupAsync(retake,default);
+Assert(resume.Actions[0].Action.Order==ControlOrder.Retake && master.ValidatePlan(retake,resume),"retake");
+master.OnPlanInvalidated(3,GroupInvalidation.Expired);
+Assert(book.Owner("S")==null && book.Owner("T")==null,"expiry releases both");
 Console.WriteLine($"PASS template checks={checks}");
 
 static class RuntimeReferences

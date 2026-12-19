@@ -14,7 +14,7 @@
       "generator": "casing",
       "parameters": { "source": "name", "toLower": true },
       "replaces": "aafexample",
-      "onlyIf": [ { "before": "_walk" }, { "before": "_team" }, { "before": "_path" }, { "before": "_release" } ]
+      "onlyIf": [ { "before": "_walk" }, { "before": "_team" }, { "before": "_path" }, { "before": "_release" }, { "before": "_control" }, { "before": "_control_status" } ]
     }
   },
   "sources": [

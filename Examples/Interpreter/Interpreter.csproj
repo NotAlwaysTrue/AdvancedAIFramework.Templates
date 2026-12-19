@@ -12,10 +12,10 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="AdvancedAIFramework.ReferenceAssemblies" Version="[2.0.0]" PrivateAssets="all" />
-    <PackageReference Include="Barotrauma.ReferenceAssemblies.Vanilla" Version="1.15.38.1" />
-    <PackageReference Include="Barotrauma.ReferenceAssemblies.Libraries" Version="1.15.38.1" />
+    <PackageReference Include="AdvancedAIFramework.ReferenceAssemblies" Version="[2.0.1-e.8]" PrivateAssets="all" />
+    <PackageReference Include="Barotrauma.ReferenceAssemblies.Vanilla" Version="1.15.40.0" />
+    <PackageReference Include="Barotrauma.ReferenceAssemblies.Libraries" Version="1.15.40.0" />
     <PackageReference Include="System.Collections.Immutable" Version="9.0.0" />
-    <AssemblyMetadata Include="GameVersion" Value="1.15.38.1" />
+    <AssemblyMetadata Include="GameVersion" Value="1.15.40.0" />
   </ItemGroup>
 </Project>
