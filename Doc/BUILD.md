@@ -50,7 +50,7 @@ Team bindings accept `arrive`, `off` and `retake`. The next plan frees an arrive
 
 ## Check the navigation service
 
-With AAF alone, team commands use the game's WayPoint graph. Check for missing or disconnected WayPoints if a station stays unassigned. To use mesh routes, enable PathFinding Overhaul 2.0.0 above AAF and look for `[AAF] PFO round=` at round start on the server or single-player host. Keep the same commands, team policy and AAF package reference.
+With AAF alone, team commands use the game's WayPoint graph. Check for missing or disconnected WayPoints if a station stays unassigned. To use mesh routes, enable PathFinding Overhaul 2.0.1 above AAF and look for `[AAF] PFO round=` at round start on the server or single-player host. Keep the same commands, team policy and AAF package reference.
 
 PFO can project a station onto a nearby surface. Check `arrived` for physical arrival even when the query succeeds. At a submarine exterior, the projected node can belong to the vessel while the swimmer is outside. AAF handles those owner IDs. PFO's crew obstacle clearing setting does not make AAF cut through obstructions. For `NoProjection` or `Unreachable`, check clearance and access to the station. A later decision can use a newly opened route.
 

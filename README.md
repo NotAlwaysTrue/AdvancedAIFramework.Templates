@@ -1,6 +1,6 @@
 # AdvancedAIFramework.Templates
 
-Generate a .NET 8 Barotrauma mod that sends movement and team assignments to [AdvancedAIFramework](https://github.com/NotAlwaysTrue/AdvancedAIFramework). AAF provides character control and navigation. The example works with vanilla WayPoints and optionally with PathFinding Overhaul 2.0.0.
+Generate a .NET 8 Barotrauma mod that sends movement and team assignments to [AdvancedAIFramework](https://github.com/NotAlwaysTrue/AdvancedAIFramework). AAF provides character control and navigation. The example works with vanilla WayPoints and optionally with PathFinding Overhaul 2.0.1.
 
 - [Build the template and generate a project](https://github.com/NotAlwaysTrue/AdvancedAIFramework.Templates/blob/main/Doc/README.md)
 - [Run the example commands and customize team assignments](https://github.com/NotAlwaysTrue/AdvancedAIFramework.Templates/blob/main/Doc/BUILD.md)

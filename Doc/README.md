@@ -29,7 +29,7 @@ The template package is `2.0.1-e.8` and references `AdvancedAIFramework.Referenc
 
 Each target produces a plugin in `bin/<platform>/<target>`. To use the repository directly, change `ModName` in `CsProjectSource/BuildData.props` to a unique C# identifier. The build updates the manifests and assembly names. The binding owner and lowercase console prefix follow the same name.
 
-Enable AAF above your mod. AAF uses the game’s WayPoint network for live navigation by default. AAF includes compatibility support for PathFinding Overhaul 2.0.0. Enable PFO above AAF to use it automatically. Compatibility code is part of the main AAF assembly. AAF selects the service and the same team policy uses it for route costs and movement. See [BUILD.md](BUILD.md) for commands, reservation rules and deployment.
+Enable AAF above your mod. AAF uses the game’s WayPoint network for live navigation by default. AAF includes compatibility support for PathFinding Overhaul 2.0.1. Enable PFO above AAF to use it automatically. Compatibility code is part of the main AAF assembly. AAF selects the service and the same team policy uses it for route costs and movement. See [BUILD.md](BUILD.md) for commands, reservation rules and deployment.
 
 ## Generate a project
 
