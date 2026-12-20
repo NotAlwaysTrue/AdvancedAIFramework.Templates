@@ -155,7 +155,7 @@ public sealed class Plugin : IBarotraumaPlugin
     private void Bind(AICharacter bot, CharacterAgent actor, IPolicy<ControlSnapshot, ControlIntent> policy)
     {
         var control = new ControlPolicy(policy);
-        if (AgentRuntime.TryBind(Owner, bot, actor, control, new() { ActionLifetime = TimeSpan.FromSeconds(.6) }, out var handle, out var error))
+        if (AgentRuntime.TryBind(Owner, bot, actor, control, new() { ActionLifetime = TimeSpan.FromSeconds(ControlPolicy.ActionSeconds) }, out var handle, out var error))
         {
             bindings.Add(handle!, new(actor, control, null));
             console.NewMessage($"Binding #{handle!.Id}. Use {ReleaseCommand} {handle.Id} to hand back control.");

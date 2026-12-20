@@ -6,6 +6,8 @@ namespace AAFExample;
 // Commands publish immutable input. The worker never dereferences a game character.
 internal sealed class ControlPolicy(IPolicy<ControlSnapshot, ControlIntent> movement) : IPolicy<ControlSnapshot, ControlIntent>
 {
+    // Leave room for native equip cooldown, turning and a charged shot.
+    internal const double ActionSeconds = 2.5;
     internal sealed record Selection(string Mode, CharacterRef Target = default);
     internal volatile Selection Current = new("off");
     private long sequence;
@@ -33,7 +35,7 @@ internal sealed class ControlPolicy(IPolicy<ControlSnapshot, ControlIntent> move
             once = null;
         }
         var request = input.Mode == "once"
-            ? once ??= new(++sequence, CombatAction.EngageOnce, input.Target, s.SimulationTime + .6)
+            ? once ??= new(++sequence, CombatAction.EngageOnce, input.Target, s.SimulationTime + ActionSeconds)
             : new CombatRequest(++sequence, CombatAction.Engage, input.Target, s.SimulationTime + .2);
         return command with { Source = CombatSource.Policy, Request = request };
     }

@@ -1,6 +1,6 @@
 # AAFExample
 
-Use .NET 8 or newer and a NuGet source containing `AdvancedAIFramework.ReferenceAssemblies` version `2.0.1-e.8`. Build the matching local reference package first. Run these PowerShell commands from the mod root with a sibling `AdvancedAIFramework` checkout.
+Use .NET 8 or newer and a NuGet source containing `AdvancedAIFramework.ReferenceAssemblies` version `2.0.0-e.9`. Build the matching local reference package first. Run these PowerShell commands from the mod root with a sibling `AdvancedAIFramework` checkout.
 
 ```powershell
 $feed = Join-Path (Resolve-Path ../AdvancedAIFramework) 'bin/Packages'
@@ -44,7 +44,9 @@ Walking uses an integer horizontal offset. Positive values move right. The path 
 
 ## Keep a binding while changing control
 
-Start a path or walk and use its printed binding ID. The initial policy is Off. Use `aafexample_control 3 vanilla` for native combat, `aafexample_control 3 engage 105` for a visible hostile in melee range, or `once` for a single attempt. Equip a melee weapon first. Use `off` to cancel combat. Use `return` for immediate handoff or `arrive` for handoff when a path reports arrival. A straight walk has no route arrival receipt. Use `retake` to start a fresh generation and `aafexample_control_status 3` to inspect the owner, epoch, plan, station, lease and combat feedback.
+Start a path or walk and use its printed binding ID. The initial policy is Off. Give the bot a melee weapon, a loaded ranged weapon or a fueled tool with positive combat priority. Use `aafexample_control 3 vanilla` for native combat, `aafexample_control 3 engage 105` for a visible hostile in range, or `aafexample_control 3 once 105` for a single attempt. Policy combat automatically equips a suitable weapon from inventory. The score is `CombatPriority / (1 + secondsUntilReady)`, including equip cooldown and remaining charge or swing wind-up. Ties favor equipped weapons. Prefer `engage` for sustained tool use or when equipping and charging may exceed this example's 2.5-second single-attempt deadline. Use `off` to cancel combat.
+
+Use `return` for immediate handoff or `arrive` for handoff when a path reports arrival. A straight walk has no route arrival receipt. Use `retake` to start a fresh generation and `aafexample_control_status 3` to inspect the owner, epoch, plan, station, lease and combat feedback.
 
 Team bindings accept `arrive`, `off` and `retake`. The next plan frees an arrived member's station. A later plan can assign it to another eligible bot. Off cancels a pending handoff. A returned bot requires explicit Retake. The release command removes the binding entirely.
 
