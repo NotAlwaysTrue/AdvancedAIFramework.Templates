@@ -1,0 +1,4 @@
+<ContentPackage name="AAF.Sonar">
+  <Dependency identifier="aaf" names="AdvancedAIFramework" order="Above" />
+  <PluginInfo file="%ModDir%/PluginInfo.xml" />
+</ContentPackage>

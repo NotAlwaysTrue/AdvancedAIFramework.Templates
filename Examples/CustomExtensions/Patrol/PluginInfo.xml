@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<PluginInfos notsyncedinmultiplayer="false" >
+  <MainAssemblyInfo assemblypath="%ModDir%/bin/Windows/Server/AAF.PatrolServer.dll" platforms="Windows" targets="Server" />
+  <MainAssemblyInfo assemblypath="%ModDir%/bin/Windows/Client/AAF.PatrolClient.dll" platforms="Windows" targets="Client" />
+
+  <MainAssemblyInfo assemblypath="%ModDir%/bin/Linux/Server/AAF.PatrolServer.dll" platforms="Linux" targets="Server" />
+  <MainAssemblyInfo assemblypath="%ModDir%/bin/Linux/Client/AAF.PatrolClient.dll" platforms="Linux" targets="Client" />
+
+  <MainAssemblyInfo assemblypath="%ModDir%/bin/Mac/Server/AAF.PatrolServer.dll" platforms="Mac" targets="Server" />
+  <MainAssemblyInfo assemblypath="%ModDir%/bin/Mac/Client/AAF.PatrolClient.dll" platforms="Mac" targets="Client" />
+</PluginInfos>

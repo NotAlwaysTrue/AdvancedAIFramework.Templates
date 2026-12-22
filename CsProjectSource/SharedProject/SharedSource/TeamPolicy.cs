@@ -42,7 +42,7 @@ internal static class FireOrders
         if (s.Returned || move.Order != ControlOrder.Keep || s.SimulationTime >= request.ExpiresAt) return move;
         if (request.Aim == AimMode.Character && !s.Contacts.Any(contact =>
             contact.Target == request.Target && (contact.Sources & request.AllowedSensors) != 0)) return move;
-        return move with { Source = CombatSource.Policy, Request = request };
+        return move with { Source = CombatSource.Policy, Request = request, Custom = null };
     }
 }
 

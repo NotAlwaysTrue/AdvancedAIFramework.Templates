@@ -18,6 +18,9 @@ internal sealed class ControlPolicy(IPolicy<ControlSnapshot, ControlIntent> move
         if (s.Returned && input.Mode != "retake") return new(stop, s.Epoch);
         var command = await movement.DecideAsync(s, token);
         var p = s.Movement.Progress;
+        // A custom operation owns a complete Stop. Never combine it with a control or combat order.
+        if (command.Custom.HasValue && (s.Returned || input.Mode == "vanilla" || input.Request.HasValue))
+            command = new(stop, s.Epoch);
         if (s.Returned) return command with { Order = ControlOrder.Retake };
         if (input.Mode == "return" || input.Mode == "arrive" && p.Arrived)
             return new(stop, s.Epoch, ControlOrder.Return)

@@ -3,7 +3,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <PackageType>Template</PackageType>
     <PackageId>AdvancedAIFramework.Templates</PackageId>
-    <PackageVersion>1.0.0</PackageVersion>
+    <PackageVersion>2.1.0-preview</PackageVersion>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Authors>AdvancedAIFramework</Authors>
@@ -19,6 +19,9 @@
     <Content Include="../LICENSE" Pack="true" PackagePath="content/" />
     <None Include="../README.md" Pack="true" PackagePath="/" />
     <Content Include="../Doc/BUILD.md" Pack="true" PackagePath="content/Doc/" />
+    <Content Include="../Examples/CustomExtensions/**/*"
+             Exclude="../Examples/CustomExtensions/**/bin/**;../Examples/CustomExtensions/**/obj/**"
+             Pack="true" PackagePath="Examples/CustomExtensions/%(RecursiveDir)%(Filename)%(Extension)" />
     <Content Include="../Examples/Interpreter/Doc/README.md" Pack="true" PackagePath="Examples/Interpreter/Doc/" />
     <Content Include="../Examples/Interpreter/*.cs;../Examples/Interpreter/*.csproj;../Examples/Interpreter/*.xml"
              Pack="true" PackagePath="Examples/Interpreter/" />

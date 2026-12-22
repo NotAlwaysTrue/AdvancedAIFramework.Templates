@@ -113,7 +113,23 @@ var resume = await policy.DecideGroupAsync(retake,default);
 Assert(resume.Actions[0].Action.Order==ControlOrder.Retake && master.ValidatePlan(retake,resume),"retake");
 master.OnPlanInvalidated(3,GroupInvalidation.Expired);
 Assert(book.Owner("S")==null && book.Owner("T")==null,"expiry releases both");
+var custom = new ControlPolicy(new CustomStop());
+foreach (var selection in new ControlPolicy.Selection[] { new("once",shot),new("vanilla"),new("return"),new("retake") })
+{
+    custom.Current = selection;
+    var command = await custom.DecideAsync(initial with { Returned=selection.Mode=="retake" },default);
+    Assert(!command.Custom.HasValue,"custom operation must yield to "+selection.Mode);
+}
+custom.Current = new("off");
+Assert((await custom.DecideAsync(initial,default)).Custom.HasValue,"custom operation preserved");
 Console.WriteLine($"PASS template checks={checks}");
+
+sealed class CustomStop : IPolicy<ControlSnapshot,ControlIntent>
+{
+    public ValueTask<ControlIntent> DecideAsync(ControlSnapshot s,CancellationToken token) =>
+        new(new ControlIntent(new(s.Movement.Version,Motion.Stop,default),s.Epoch)
+            { Custom=new CustomActionRequest(default,1,10) });
+}
 
 static class RuntimeReferences
 {
