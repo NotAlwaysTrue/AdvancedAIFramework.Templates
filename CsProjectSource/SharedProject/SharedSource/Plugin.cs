@@ -1,5 +1,6 @@
 using AdvancedAIFramework.API;
 using AdvancedAIFramework.Navigation;
+using CombatAction = AdvancedAIFramework.Navigation.CombatAction;
 using Barotrauma;
 using Barotrauma.Plugins;
 using Microsoft.Xna.Framework;
@@ -53,7 +54,7 @@ public sealed class Plugin : IBarotraumaPlugin
             , onCommandExecutedByClient: (_, _, _) => { }
 #endif
         );
-        console.RegisterCommand(ControlCommand, $"{ControlCommand} <binding> off|vanilla|engage|once|return|arrive|retake [target]",
+        console.RegisterCommand(ControlCommand, $"{ControlCommand} <binding> off|vanilla|engage|once|return|arrive|retake [target | cover target | direction x y distance | point x y]",
             CommandFlags.DoNotRelayToServer, args => Control(args, false)
 #if SERVER
             , onCommandExecutedByClient: (_, _, _) => { }
@@ -100,16 +101,46 @@ public sealed class Plugin : IBarotraumaPlugin
                 return;
             }
         }
-        if (entry.Policy != null && args is [_, "engage" or "once", var target] &&
-            ushort.TryParse(target, out ushort targetId) &&
-            Entity.FindEntityByID(targetId) is Character { Removed: false, IsDead: false } enemy)
+        if (args is [_, "engage" or "once", ..])
         {
-            try { entry.Policy.Current = new(args[1], entry.Agent.TrackCharacter(enemy)); }
-            catch (ArgumentException error) { console.AddWarning(error.Message); }
+            var action = args[1] == "once" ? CombatAction.EngageOnce : CombatAction.Engage;
+            double until = handle.Context.SimulationTime + ControlPolicy.ActionSeconds;
+            long seq = FireOrders.Next();
+            CombatRequest request;
+            if (args is [_, _, "direction", var dx, var dy, var length] &&
+                Coordinate(dx, out float x) && Coordinate(dy, out float y) && (x != 0 || y != 0) &&
+                Coordinate(length, out float distance) && distance is > 0 and <= 1000)
+                request = CombatRequest.FireDirection(seq, action, new(x, y), distance, until);
+            else if (args is [_, _, "point", var px, var py] &&
+                Coordinate(px, out float wx) && Coordinate(py, out float wy))
+                request = CombatRequest.FireAtPosition(seq, action, new(wx, wy), until);
+            else if (args is [_, _, _] or [_, _, "cover", _] && ushort.TryParse(args[^1], out ushort targetId) &&
+                Entity.FindEntityByID(targetId) is Character { Removed: false, IsDead: false } enemy)
+            {
+                bool cover = args.Length == 4;
+                try
+                {
+                    request = new(seq, action, entry.Agent.TrackCharacter(enemy), until)
+                    {
+                        AllowPenetration = cover,
+                        AllowedSensors = cover ? SensorKind.Visual | SensorKind.Thermal : SensorKind.Visual
+                    };
+                }
+                catch (ArgumentException error) { console.AddWarning(error.Message); return; }
+            }
+            else { console.AddWarning("Expected target ID, cover ID, direction X Y distance or point X Y."); return; }
+            if (entry.Master is { } team) team.SetCombat(id, request);
+            else entry.Policy!.Current = new(args[1], request);
             return;
         }
-        console.AddWarning("Use off, vanilla, return, arrive, retake, once <target> or engage <target>. Teams support arrive, retake and off.");
+        console.AddWarning("Use off, vanilla, return, arrive, retake, once or engage.");
     }
+
+    private static CharacterAgent CreateAgent(AICharacter bot) => new(bot)
+    {
+        EnablePolicyCombat = true, EnableVanillaCombat = true, EnableDirectedFire = true,
+        EnableCoverFire = true, AllowedSensors = SensorKind.Visual | SensorKind.Thermal
+    };
 
     private void Walk(string[] args)
     {
@@ -120,7 +151,7 @@ public sealed class Plugin : IBarotraumaPlugin
             return;
         }
 
-        var actor = new CharacterAgent(bot) { EnablePolicyCombat = true, EnableVanillaCombat = true };
+        var actor = CreateAgent(bot);
         actor.SetGoal(bot.WorldPosition + new Vector2(distance, 0));
         Bind(bot, actor, new WalkPolicy());
     }
@@ -147,7 +178,7 @@ public sealed class Plugin : IBarotraumaPlugin
             }
             points[i] = new Vector2(x, y);
         }
-        var actor = new CharacterAgent(bot) { EnablePolicyCombat = true, EnableVanillaCombat = true };
+        var actor = CreateAgent(bot);
         actor.SetPath(points);
         Bind(bot, actor, new PathPolicy());
     }
@@ -241,7 +272,7 @@ public sealed class Plugin : IBarotraumaPlugin
             !item.Removed && ReferenceEquals(Entity.FindEntityByID(item.ID), item) &&
             Vector2.DistanceSquared(item.WorldPosition, station.Position) <= 1);
         if (!AgentRuntime.TryCreateGroup(Owner, master, new TeamPolicy(),
-                new() { MissingMemberPolicy = MissingMemberPolicy.Independent }, out var group, out var error,
+                new() { MissingMemberPolicy = MissingMemberPolicy.Independent, ActionLifetime = TimeSpan.FromSeconds(ControlPolicy.ActionSeconds) }, out var group, out var error,
                 master.Navigation))
         {
             console.AddWarning(error.ToString());
@@ -249,7 +280,7 @@ public sealed class Plugin : IBarotraumaPlugin
         }
         foreach (var bot in crew)
         {
-            var agent = new CharacterAgent(bot);
+            var agent = CreateAgent(bot);
             if (item != null) agent.TrackItem(item);
             if (group.TryBind(bot, agent, out var member, out error))
             {

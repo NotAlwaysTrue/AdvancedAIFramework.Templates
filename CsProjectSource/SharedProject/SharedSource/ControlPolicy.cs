@@ -7,12 +7,9 @@ namespace AAFExample;
 internal sealed class ControlPolicy(IPolicy<ControlSnapshot, ControlIntent> movement) : IPolicy<ControlSnapshot, ControlIntent>
 {
     // Leave room for native equip cooldown, turning and a charged shot.
-    internal const double ActionSeconds = 2.5;
-    internal sealed record Selection(string Mode, CharacterRef Target = default);
+    internal const double ActionSeconds = FireOrders.ActionSeconds;
+    internal sealed record Selection(string Mode, CombatRequest? Request = null);
     internal volatile Selection Current = new("off");
-    private long sequence;
-    private Selection? issued;
-    private CombatRequest? once;
 
     public async ValueTask<ControlIntent> DecideAsync(ControlSnapshot s, CancellationToken token)
     {
@@ -28,15 +25,7 @@ internal sealed class ControlPolicy(IPolicy<ControlSnapshot, ControlIntent> move
                 ReturnCondition = input.Mode == "arrive" ? new(p.Generation, p.GoalVersion) : null
             };
         if (input.Mode == "vanilla") return command with { Source = CombatSource.Vanilla };
-        if (!s.Targets.Contains(input.Target)) return command;
-        if (!ReferenceEquals(issued, input))
-        {
-            issued = input;
-            once = null;
-        }
-        var request = input.Mode == "once"
-            ? once ??= new(++sequence, CombatAction.EngageOnce, input.Target, s.SimulationTime + ActionSeconds)
-            : new CombatRequest(++sequence, CombatAction.Engage, input.Target, s.SimulationTime + .2);
-        return command with { Source = CombatSource.Policy, Request = request };
+        return input.Request is { } request
+            ? FireOrders.Apply(command, s, FireOrders.Renew(request, s.SimulationTime)) : command;
     }
 }

@@ -54,6 +54,28 @@ Assert(master.ValidatePlan(input,grant),"grant");
 master.OnPlanCommitted(grant);
 Assert(book.Owner("S")==a && book.Owner("T")==b,"both owners");
 long retained = book.LeaseVersion("T");
+var shot = CombatRequest.FireDirection(FireOrders.Next(), CombatAction.EngageOnce, new(1,0), 500, 2.5);
+var individual = new ControlPolicy(new PathPolicy()) { Current = new("once", shot) };
+var path = await individual.DecideAsync(initial, default);
+Assert(path.Movement.Motion == Motion.FollowPath && path.Request == shot &&
+    (await individual.DecideAsync(initial with { SimulationTime = 1 }, default)).Request == shot, "directed path once");
+var contact = new CharacterRef(new(1,1,1), 8, 2);
+var cover = new CombatRequest(FireOrders.Next(), CombatAction.Engage, contact, 3)
+    { AllowedSensors = SensorKind.Thermal, AllowPenetration = true };
+individual.Current = new("engage", cover);
+Assert((await individual.DecideAsync(initial, default)).Request == null, "hidden enemy filtered");
+var thermal = initial with { Contacts = [new(contact, SensorKind.Thermal, new(10,0), 1)] };
+Assert((await individual.DecideAsync(thermal, default)).Request is { AllowPenetration: true }, "thermal contact authorized");
+master.SetCombat(1, cover);
+master.SetCombat(3, shot);
+var combatFrame = Capture(2,thermal);
+var firing = await policy.DecideGroupAsync(combatFrame,default);
+Assert(master.ValidatePlan(combatFrame,firing) && firing.Actions[0].Action.Request is { AllowPenetration: true } &&
+    firing.Actions[0].Action.Movement.ReservationVersion == book.LeaseVersion("S") &&
+    firing.Actions[2].Action.Movement.Motion == Motion.Stop && firing.Actions[2].Action.Request == shot,
+    "team navigation and stopped member keep fire orders");
+master.SetOrder(3,ControlOrder.Keep);
+Assert(!master.ValidatePlan(combatFrame,firing), "stale combat plan rejected");
 master.SetOrder(1,ControlOrder.Return);
 var arrived = initial with { Movement = movement with { Progress = new() { Arrived=true, Generation=1, GoalVersion=1, Station="S" } } };
 var handoff = Capture(2,arrived);

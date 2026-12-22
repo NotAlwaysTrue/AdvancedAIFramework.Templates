@@ -25,7 +25,7 @@ foreach ($os in 'Windows','Linux','Mac') {
 }
 ```
 
-The template package is `2.0.0-e.9` and references `AdvancedAIFramework.ReferenceAssemblies` version `2.0.0-e.9`. Generated mods manage their own assembly versions. The reference package has no PFO dependency. Install the AAF runtime separately to play.
+The template package is `2.0.0-e.9` and references `AdvancedAIFramework.ReferenceAssemblies` version `2.0.0-e.10`. Generated mods manage their own assembly versions. The reference package has no PFO dependency. Install the AAF runtime separately to play.
 
 Each target produces a plugin in `bin/<platform>/<target>`. To use the repository directly, change `ModName` in `CsProjectSource/BuildData.props` to a unique C# identifier. The build updates the manifests and assembly names. The binding owner and lowercase console prefix follow the same name.
 

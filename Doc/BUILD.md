@@ -1,6 +1,6 @@
 # AAFExample
 
-Use .NET 8 or newer and a NuGet source containing `AdvancedAIFramework.ReferenceAssemblies` version `2.0.0-e.9`. Build the matching local reference package first. Run these PowerShell commands from the mod root with a sibling `AdvancedAIFramework` checkout.
+Use .NET 8 or newer and a NuGet source containing `AdvancedAIFramework.ReferenceAssemblies` version `2.0.0-e.10`. Build the matching local reference package first. Run these PowerShell commands from the mod root with a sibling `AdvancedAIFramework` checkout.
 
 ```powershell
 $feed = Join-Path (Resolve-Path ../AdvancedAIFramework) 'bin/Packages'
@@ -8,6 +8,8 @@ dotnet pack ../AdvancedAIFramework/NuGet/AdvancedAIFramework.ReferenceAssemblies
 dotnet build CsProjectSource/ClientProject/WindowsClient.csproj -c Release "-p:RestoreAdditionalProjectSources=$feed"
 dotnet build CsProjectSource/ServerProject/WindowsServer.csproj -c Release "-p:RestoreAdditionalProjectSources=$feed"
 ```
+
+This preview uses a local rebuild of the same reference version. To prevent a cached package masking new APIs, use a fresh restore directory and a feed containing the matching AAF package and dependencies. For example, append `"-p:RestoreSources=$feed" "-p:RestorePackagesPath=$cache"` to both build commands after preparing that feed and setting `$cache` to a fresh folder.
 
 The reference package is for compilation. Install the matching AAF mod for play.
 
@@ -30,6 +32,9 @@ aaf_pause <groupId>
 aaf_resume <groupId>
 aafexample_control <bindingId> off|vanilla|return|arrive|retake
 aafexample_control <bindingId> engage|once <targetCharacterId>
+aafexample_control <bindingId> engage|once direction <worldDX> <worldDY> <distance>
+aafexample_control <bindingId> engage|once point <worldX> <worldY>
+aafexample_control <bindingId> engage|once cover <targetCharacterId>
 aafexample_control_status <bindingId>
 aafexample_release <bindingId or groupId>
 ```
@@ -48,7 +53,9 @@ Start a path or walk and use its printed binding ID. The initial policy is Off. 
 
 Use `return` for immediate handoff or `arrive` for handoff when a path reports arrival. A straight walk has no route arrival receipt. Use `retake` to start a fresh generation and `aafexample_control_status 3` to inspect the owner, epoch, plan, station, lease and combat feedback.
 
-Team bindings accept `arrive`, `off` and `retake`. The next plan frees an arrived member's station. A later plan can assign it to another eligible bot. Off cancels a pending handoff. A returned bot requires explicit Retake. The release command removes the binding entirely.
+For a shot to the right use `aafexample_control 3 once direction 1 0 600`. The check distance is in display units, up to 1,000. A projectile can continue beyond it. Use `aafexample_control 3 engage point 500 100` for a fixed world point. Neither tracks a character. Both wait for a clear lane. For a tracked enemy use `aafexample_control 3 engage cover 105`. This opts into visual and thermal fixes and conditional penetration. The bot needs functioning thermal headgear to locate a hidden target. Shooting through a wall also requires a suitable single hitscan round. The policy renews sustained requests and preserves a single order's original sequence and 2.5-second deadline.
+
+Team members also accept `once` and `engage` with all four aim choices. Use the member binding ID. The policy attaches fire to the existing station or Stop assignment. It keeps the station and lease unchanged. Team bindings also accept `arrive`, `off` and `retake`. The next plan frees an arrived member's station. A later plan can assign it to another eligible bot. Off cancels a pending handoff. A returned bot requires explicit Retake. The release command removes the binding entirely.
 
 ## Check the navigation service
 

@@ -13,6 +13,8 @@
   <Import Project="../../AdvancedAIFramework/CsProjectSource/SharedProject/SharedItems.props" />
   <ItemGroup><Compile Include="Program.cs" />
     <Compile Include="../CsProjectSource/SharedProject/SharedSource/Team*.cs" />
+    <Compile Include="../CsProjectSource/SharedProject/SharedSource/ControlPolicy.cs" />
+    <Compile Include="../CsProjectSource/SharedProject/SharedSource/WalkPolicy.cs" />
     <Compile Include="../CsProjectSource/SharedProject/SharedSource/MasterAgent.cs" />
     <Compile Include="../../AdvancedAIFramework/CsProjectSource/SharedProject/SharedSource/**/*.cs" />
     <Compile Include="../../AdvancedAIFramework/CsProjectSource/ClientProject/ClientSource/**/*.cs" />

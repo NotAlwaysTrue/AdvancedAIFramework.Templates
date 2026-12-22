@@ -27,8 +27,33 @@ public readonly record struct Station(TeamTask Task, GroupMemberKey? ReservedBy,
 
 public readonly record struct PathCost(int InputIndex, NavigationCost Result, NavigationEstimate? Estimate = null);
 
+// Keep requests immutable across group planning and validation. Renew a
+// sustained order only when capturing a new decision, never on validation.
+internal static class FireOrders
+{
+    internal const double ActionSeconds = 2.5;
+    private static long sequence;
+    internal static long Next() => Interlocked.Increment(ref sequence);
+    internal static CombatRequest Renew(CombatRequest request, double now) =>
+        request.Action == CombatAction.Engage ? request with { Sequence = Next(), ExpiresAt = now + ActionSeconds } : request;
+
+    internal static ControlIntent Apply(ControlIntent move, ControlSnapshot s, CombatRequest request)
+    {
+        if (s.Returned || move.Order != ControlOrder.Keep || s.SimulationTime >= request.ExpiresAt) return move;
+        if (request.Aim == AimMode.Character && !s.Contacts.Any(contact =>
+            contact.Target == request.Target && (contact.Sources & request.AllowedSensors) != 0)) return move;
+        return move with { Source = CombatSource.Policy, Request = request };
+    }
+}
+
 public sealed record TeamObservation(ImmutableArray<Station> Stations)
 {
+    internal long CombatVersion { get; init; }
+    internal ImmutableDictionary<long, CombatRequest> Combat { get; init; } = ImmutableDictionary<long, CombatRequest>.Empty;
+    internal ControlIntent WithCombat(GroupMember<ControlSnapshot> member, ControlIntent move) =>
+        Combat.TryGetValue(member.Key.BindingId, out var request)
+            ? FireOrders.Apply(move, member.Observation, request) : move;
+
     public ImmutableDictionary<long, ControlOrder> Orders { get; init; } = ImmutableDictionary<long, ControlOrder>.Empty;
 
     internal ControlOrder Order(GroupMember<ControlSnapshot> member)
@@ -125,6 +150,9 @@ public sealed class TeamPolicy : IGroupPolicy<TeamObservation, ControlSnapshot, 
             var action = station.Task.Navigate(chosen.Observation.Movement, station.ReservationVersion);
             actions[winner] = new(chosen.Key, new(action, chosen.Observation.Epoch, input.Global.Order(chosen)), station.Task.Id);
         }
+        if (!input.Global.Combat.IsEmpty)
+            for (int i = 0; i < actions.Count; i++)
+                actions[i] = actions[i] with { Action = input.Global.WithCombat(input.Members[i], actions[i].Action) };
         return ValueTask.FromResult(new GroupPlan<ControlIntent>(input.Frame, actions.MoveToImmutable()));
     }
 }

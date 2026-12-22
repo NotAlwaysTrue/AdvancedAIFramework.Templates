@@ -51,7 +51,22 @@ public sealed class MasterAgent : IGroupAgent<TeamObservation, ControlSnapshot, 
     private readonly Dictionary<(long Binding, string Station), double> cooldowns = new();
     private readonly Func<bool>? targetValid;
     private ImmutableDictionary<long, ControlOrder> orders = ImmutableDictionary<long, ControlOrder>.Empty;
-    public void SetOrder(long bindingId, ControlOrder order) => orders = orders.SetItem(bindingId, order);
+    private ImmutableDictionary<long, CombatRequest> combat = ImmutableDictionary<long, CombatRequest>.Empty;
+    private long combatVersion;
+
+    internal void SetCombat(long bindingId, CombatRequest request)
+    {
+        orders = orders.Remove(bindingId);
+        combat = combat.SetItem(bindingId, request);
+        combatVersion++;
+    }
+
+    public void SetOrder(long bindingId, ControlOrder order)
+    {
+        orders = orders.SetItem(bindingId, order);
+        combat = combat.Remove(bindingId);
+        combatVersion++;
+    }
     private GroupContext context = null!;
     private double retainedUntil;
     private long retainedRoster;
@@ -94,16 +109,23 @@ public sealed class MasterAgent : IGroupAgent<TeamObservation, ControlSnapshot, 
         foreach (var pair in cooldowns)
             if (pair.Value <= context.SimulationTime) cooldowns.Remove(pair.Key);
         foreach (var binding in progress.Keys)
-            if (AgentRuntime.Find(binding) == null) progress.Remove(binding);
+            if (AgentRuntime.Find(binding) == null)
+            {
+                progress.Remove(binding);
+                combat = combat.Remove(binding);
+            }
+        foreach (var (id, request) in combat)
+            combat = combat.SetItem(id, FireOrders.Renew(request, context.SimulationTime));
 
         return new([.. tasks.Select(task => new Station(task, Reservations.Owner(task.Id),
             Reservations.LeaseVersion(task.Id), cooldowns.Keys.Where(k => k.Station == task.Id)
-                .Select(k => k.Binding).ToImmutableHashSet()))]) { Orders = orders };
+                .Select(k => k.Binding).ToImmutableHashSet()))]) { Orders = orders, Combat = combat, CombatVersion = combatVersion };
     }
 
     public bool ValidatePlan(GroupSnapshot<TeamObservation, ControlSnapshot> snapshot, GroupPlan<ControlIntent> plan)
     {
-        if (snapshot.Global.Orders != orders || targetValid?.Invoke() == false || snapshot.Frame.ResourceVersion != ResourceVersion) return false;
+        if (snapshot.Global.CombatVersion != combatVersion || snapshot.Global.Orders != orders ||
+            targetValid?.Invoke() == false || snapshot.Frame.ResourceVersion != ResourceVersion) return false;
         // Costs can become stale between collection and publication, even within one round.
         if (snapshot.Global.ServiceVersion is long versionAtQuery &&
             (versionAtQuery != NavigationServices.Version ||
@@ -120,6 +142,7 @@ public sealed class MasterAgent : IGroupAgent<TeamObservation, ControlSnapshot, 
             {
                 ReturnCondition = order == ControlOrder.Return ? new(progress.Generation, progress.GoalVersion) : null
             };
+            expected = snapshot.Global.WithCombat(member, expected);
             if (action.ExclusiveResource is not { } id)
             {
                 if (action.Action != expected) return false;
