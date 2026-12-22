@@ -59,6 +59,16 @@ var individual = new ControlPolicy(new PathPolicy()) { Current = new("once", sho
 var path = await individual.DecideAsync(initial, default);
 Assert(path.Movement.Motion == Motion.FollowPath && path.Request == shot &&
     (await individual.DecideAsync(initial with { SimulationTime = 1 }, default)).Request == shot, "directed path once");
+var onLadder = initial with { Movement = movement with { Climbing = true,
+    Progress = new() { State = NavigationState.Climbing } } };
+var moving = await new NavigatePolicy().DecideAsync(onLadder, default);
+Assert(moving.Movement.Motion == Motion.Navigate && moving.Movement.Goal?.Position == movement.Goal,
+    "live route uses the requested destination");
+var combined = FireOrders.Apply(moving,onLadder,shot);
+Assert(combined.Movement == moving.Movement && combined.Request == shot &&
+    combined.Source == CombatSource.Policy, "ladder fire preserves navigation and goal");
+Assert(FireOrders.Apply(moving,onLadder with { SimulationTime = 3 },shot) == moving,
+    "expired ladder fire leaves navigation intact");
 var contact = new CharacterRef(new(1,1,1), 8, 2);
 var cover = new CombatRequest(FireOrders.Next(), CombatAction.Engage, contact, 3)
     { AllowedSensors = SensorKind.Thermal, AllowPenetration = true };

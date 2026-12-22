@@ -15,6 +15,7 @@ public sealed class Plugin : IBarotraumaPlugin
     // BuildData.props sets the same title for the client and server assemblies.
     private static readonly string Owner = typeof(Plugin).Assembly.GetCustomAttribute<AssemblyTitleAttribute>()!.Title;
     private static readonly string WalkCommand = Owner.ToLowerInvariant() + "_walk";
+    private static readonly string NavigateCommand = Owner.ToLowerInvariant() + "_navigate";
     private static readonly string PathCommand = Owner.ToLowerInvariant() + "_path";
     private static readonly string TeamCommand = Owner.ToLowerInvariant() + "_team";
     private static readonly string ReleaseCommand = Owner.ToLowerInvariant() + "_release";
@@ -32,6 +33,12 @@ public sealed class Plugin : IBarotraumaPlugin
         //-:cnd:noEmit
         console.RegisterCommand(WalkCommand, $"{WalkCommand} <bot id> <signed distance>",
             CommandFlags.DoNotRelayToServer, args => Walk(args)
+#if SERVER
+            , onCommandExecutedByClient: (_, _, _) => { }
+#endif
+        );
+        console.RegisterCommand(NavigateCommand, $"{NavigateCommand} <bot id> <worldX> <worldY>",
+            CommandFlags.DoNotRelayToServer, args => Navigate(args)
 #if SERVER
             , onCommandExecutedByClient: (_, _, _) => { }
 #endif
@@ -84,7 +91,7 @@ public sealed class Plugin : IBarotraumaPlugin
             console.NewMessage($"#{id} owner={s.Owner} returned={s.Returned} epoch={s.Epoch} " +
                 $"plan={handle.Context.ActivePlanId} station={p.Station} lease={p.ReservationVersion} " +
                 $"generation={p.Generation} state={p.State} control={s.LastControl.Reason} " +
-                $"combat={s.Combat} native={s.Movement.Combat} last={s.LastTerminal}");
+                $"combat={s.Combat} native={s.Movement.Combat} last={s.LastTerminal} input={entry.Agent.LastInput}");
             return;
         }
         if (args is [_, var mode])
@@ -138,7 +145,7 @@ public sealed class Plugin : IBarotraumaPlugin
 
     private static CharacterAgent CreateAgent(AICharacter bot) => new(bot)
     {
-        EnablePolicyCombat = true, EnableVanillaCombat = true, EnableDirectedFire = true,
+        EnableLadderFire = true, EnablePolicyCombat = true, EnableVanillaCombat = true, EnableDirectedFire = true,
         EnableCoverFire = true, AllowedSensors = SensorKind.Visual | SensorKind.Thermal
     };
 
@@ -158,6 +165,20 @@ public sealed class Plugin : IBarotraumaPlugin
 
     private static bool Coordinate(string text, out float value) =>
         float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && float.IsFinite(value);
+
+    private void Navigate(string[] args)
+    {
+        if (!AgentRuntime.IsRunning || args.Length != 3 || !ushort.TryParse(args[0], out var id) ||
+            Entity.FindEntityByID(id) is not AICharacter bot || !Coordinate(args[1], out var x) ||
+            !Coordinate(args[2], out var y) || !float.IsFinite(x*x + y*y))
+        {
+            console.AddWarning($"Usage {NavigateCommand} <bot id> <worldX> <worldY>");
+            return;
+        }
+        var actor = CreateAgent(bot);
+        actor.SetGoal(new(x,y));
+        Bind(bot, actor, new NavigatePolicy());
+    }
 
     private void FollowPath(string[] args)
     {
@@ -309,6 +330,7 @@ public sealed class Plugin : IBarotraumaPlugin
     {
         AgentRuntime.UnbindOwner(Owner);
         console.DeregisterCommand(WalkCommand);
+        console.DeregisterCommand(NavigateCommand);
         console.DeregisterCommand(PathCommand);
         console.DeregisterCommand(TeamCommand);
         console.DeregisterCommand(ReleaseCommand);

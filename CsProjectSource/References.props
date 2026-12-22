@@ -1,6 +1,6 @@
 <Project>
   <ItemGroup>
     <PackageReference Include="System.Collections.Immutable" Version="9.0.0" />
-    <PackageReference Include="AdvancedAIFramework.ReferenceAssemblies" Version="[2.0.0-e.10]" PrivateAssets="all" />
+    <PackageReference Include="AdvancedAIFramework.ReferenceAssemblies" Version="[2.1.0-g.1]" PrivateAssets="all" />
   </ItemGroup>
 </Project>

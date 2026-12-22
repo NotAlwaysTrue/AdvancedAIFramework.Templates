@@ -3,6 +3,19 @@ using AdvancedAIFramework.Navigation;
 
 namespace AAFExample;
 
+/// <summary>Keep the live route when the agent pauses to operate a door or fire on a ladder.</summary>
+public sealed class NavigatePolicy : IPolicy<ControlSnapshot, ControlIntent>
+{
+    public ValueTask<ControlIntent> DecideAsync(ControlSnapshot input, CancellationToken token)
+    {
+        var m = input.Movement;
+        return ValueTask.FromResult(new ControlIntent(new(m.Version, Motion.Navigate, default)
+        {
+            Goal = new NavigationGoal(m.Goal, m.Version, Tolerance: 32)
+        },input.Epoch));
+    }
+}
+
 public sealed class WalkPolicy : IPolicy<ControlSnapshot, ControlIntent>
 {
     public ValueTask<ControlIntent> DecideAsync(ControlSnapshot input, CancellationToken token)

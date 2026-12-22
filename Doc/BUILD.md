@@ -1,6 +1,6 @@
 # AAFExample
 
-Use .NET 8 or newer and a NuGet source containing `AdvancedAIFramework.ReferenceAssemblies` version `2.0.0-e.10`. Build the matching local reference package first. Run these PowerShell commands from the mod root with a sibling `AdvancedAIFramework` checkout.
+Use .NET 8 or newer and a NuGet source containing `AdvancedAIFramework.ReferenceAssemblies` version `2.1.0-g.1`. Build the matching local reference package first. Run these PowerShell commands from the mod root with a sibling `AdvancedAIFramework` checkout.
 
 ```powershell
 $feed = Join-Path (Resolve-Path ../AdvancedAIFramework) 'bin/Packages'
@@ -21,6 +21,7 @@ Use single player or the local server console. IDs below refer to the current ro
 
 ```text
 aafexample_walk <botId> <signedDistance>
+aafexample_navigate <botId> <worldX> <worldY>
 aafexample_path <botId> <worldX> <worldY> [<worldX> <worldY> ...]
 aafexample_team <signedDistance> <botId> <botId> ...
 aafexample_team point <worldX> <worldY> <botId> <botId> ...
@@ -59,7 +60,9 @@ Team members also accept `once` and `engage` with all four aim choices. Use the 
 
 ## Check the navigation service
 
-With AAF alone, team commands use the game's WayPoint graph. Check for missing or disconnected WayPoints if a station stays unassigned. To use mesh routes, enable PathFinding Overhaul 2.0.1 above AAF and look for `[AAF] PFO round=` at round start on the server or single-player host. Keep the same commands, team policy and AAF package reference.
+Use `aafexample_navigate` to request a live path across a dry ladder. Equip a loaded, non-charging firearm before the climb. Use the resulting binding ID with `aafexample_control <bindingId> once direction 1 0 90` to request a shot to the right. Check `aafexample_control_status` for input conflicts and the ladder phase. A shot requires an eligible interval, a clear line and a stationary climber. Navigation resumes after the attempt or an interruption. The supplied points in `aafexample_path` do not authorize a stop on a ladder.
+
+With AAF alone, team commands use the game's WayPoint graph. Check for missing or disconnected WayPoints if a station stays unassigned. To use mesh routes, enable PathFinding Overhaul 2.1.0 above AAF and look for `[AAF] PFO round=` at round start on the server or single-player host. Keep the same commands, team policy and AAF package reference.
 
 PFO can project a station onto a nearby surface. Check `arrived` for physical arrival even when the query succeeds. At a submarine exterior, the projected node can belong to the vessel while the swimmer is outside. AAF handles those owner IDs. PFO's crew obstacle clearing setting does not make AAF cut through obstructions. For `NoProjection` or `Unreachable`, check clearance and access to the station. A later decision can use a newly opened route.
 
