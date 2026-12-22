@@ -4,7 +4,7 @@ A separate Barotrauma plugin that adds intermediate destinations to long, level 
 
 ## Build and run
 
-From the `Examples/Interpreter` project directory, with the AAF checkout next to the Templates checkout and its `2.1.0-g.1` reference package already built, run the following commands.
+From the `Examples/Interpreter` project directory, with the AAF checkout next to the Templates checkout and its `2.0.0-e.11` reference package already built, run the following commands.
 
 ```powershell
 $feed = Join-Path (Resolve-Path ../../../AdvancedAIFramework) 'bin/Packages'

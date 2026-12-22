@@ -3,7 +3,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <PackageType>Template</PackageType>
     <PackageId>AdvancedAIFramework.Templates</PackageId>
-    <PackageVersion>2.1.0-g.1</PackageVersion>
+    <PackageVersion>1.0.0</PackageVersion>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Authors>AdvancedAIFramework</Authors>
